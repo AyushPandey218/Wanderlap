@@ -34,12 +34,10 @@ D3:F7:5C:14:4E:43:8B:5F:FE:D9:11:B5:08:BA:50:1F:70:1A:66:D0
 ## Making a release
 1. Bump `"version"` in `package.json` (e.g. `0.4.1`). The Android versionCode is derived from it.
 2. Add a `## 0.4.1` section to `CHANGELOG.md` — it becomes the release notes.
-3. Commit, then tag and push:
-   ```
-   git tag v0.4.1
-   git push origin main v0.4.1
-   ```
-4. The **Release** workflow tests, builds and signs the APK and publishes the release.
+3. Commit and push to `main`.
+4. The **Release** workflow sees a version that hasn't been released yet, tests, builds and signs
+   the APK, and publishes release `v0.4.1` (it creates the tag itself). Pushing a tag `v0.4.1`
+   or running the workflow from the Actions tab works too.
 
 ## Building a release APK on your PC
 Create `android/keystore.properties` (not committed):

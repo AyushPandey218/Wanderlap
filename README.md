@@ -36,7 +36,7 @@ npm run android:sync   # build web app and copy into android/
 Then open `android/` in Android Studio, or run `android\gradlew.bat assembleDebug`.
 
 ## Releases and updates
-Each GitHub release carries a signed APK. The app checks the latest release (every few hours, or Profile → Check for updates) and downloads and installs newer versions itself; Android confirms the install. To release: bump `version` in `package.json`, add a section to `CHANGELOG.md`, then push a tag `vX.Y.Z`. The **Release** workflow builds, signs and publishes it. One-time setup (signing secrets, Google client for the release key): `docs/RELEASING.md`.
+Each GitHub release carries a signed APK. The app checks the latest release (every few hours, or Profile → Check for updates) and downloads and installs newer versions itself; Android confirms the install. To release: bump `version` in `package.json`, add a section to `CHANGELOG.md` and push to `main`; the **Release** workflow builds, signs and publishes it. One-time setup (signing secrets, Google client for the release key): `docs/RELEASING.md`.
 
 ## Route catalogue
 `npm run routes` regenerates the pools (≈1 request per second to the public FOSSGIS router; only needed when changing cities or stage distances). See `docs/ROUTES.md`.

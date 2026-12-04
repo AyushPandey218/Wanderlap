@@ -1,9 +1,17 @@
 name: Release
-# Push a tag like v0.4.0 (matching "version" in package.json) to build a signed APK and publish it
-# as a GitHub release. The app checks these releases for in-app updates.
+# Publishes a GitHub release with a signed APK whenever the "version" in package.json is one that
+# hasn't been released yet: bump the version, add a CHANGELOG.md section, push to main.
+# (Pushing a tag vX.Y.Z or running the workflow by hand works too.) The app checks these releases
+# for in-app updates.
 on:
   push:
+    branches: [main]
+    paths: ["package.json", ".github/workflows/release.yml"]
     tags: ["v*"]
+  workflow_dispatch:
+concurrency:
+  group: release
+  cancel-in-progress: false
 permissions:
   contents: write
 jobs:
@@ -11,12 +19,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Skip if this release was already published by hand
+      - name: Skip if this version is already released
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release view "$GITHUB_REF_NAME" --json assets --jq '.assets[].name' 2>/dev/null | grep -q '\.apk$'; then
-            echo "Release $GITHUB_REF_NAME already has an APK; nothing to do."
+          VERSION=$(node -p "require('./package.json').version")
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "TAG=v$VERSION" >> "$GITHUB_ENV"
+          if [ "$GITHUB_REF_TYPE" = "tag" ] && [ "$GITHUB_REF_NAME" != "v$VERSION" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match package.json version $VERSION"; exit 1
+          fi
+          if gh release view "v$VERSION" --json assets --jq '.assets[].name' 2>/dev/null | grep -q '\.apk$'; then
+            echo "v$VERSION is already released; nothing to do."
             echo "SKIP=1" >> "$GITHUB_ENV"
           fi
       - uses: actions/setup-node@v4
@@ -32,12 +46,6 @@ jobs:
       - uses: android-actions/setup-android@v3
         if: env.SKIP != '1'
 
-      - name: Check the tag matches package.json
-        if: env.SKIP != '1'
-        run: |
-          VERSION=$(node -p "require('./package.json').version")
-          [ "v$VERSION" = "$GITHUB_REF_NAME" ] || { echo "Tag $GITHUB_REF_NAME does not match package.json version $VERSION"; exit 1; }
-          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
 
       - name: Check the release secrets are set
         if: env.SKIP != '1'
@@ -82,4 +90,4 @@ jobs:
         run: |
           NOTES=$(awk -v v="$VERSION" '$0 ~ "^## " v"( |$)" {f=1; next} /^## / && f {exit} f' CHANGELOG.md)
           [ -n "$NOTES" ] || NOTES="Wanderlap $VERSION"
-          gh release create "$GITHUB_REF_NAME" "out/Wanderlap-$VERSION.apk" --title "Wanderlap $VERSION" --notes "$NOTES"
+          gh release create "$TAG" "out/Wanderlap-$VERSION.apk" --target "$GITHUB_SHA" --title "Wanderlap $VERSION" --notes "$NOTES"
