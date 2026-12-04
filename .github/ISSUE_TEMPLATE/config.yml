@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Download the latest APK
+    url: https://github.com/AyushPandey218/Wanderlap/releases/latest
+    about: Check you're on the newest version before reporting a bug.
+  - name: Privacy policy
+    url: https://ayushpandey218.github.io/Wanderlap/privacy.html
+    about: How Wanderlap handles your data and Google Drive access.

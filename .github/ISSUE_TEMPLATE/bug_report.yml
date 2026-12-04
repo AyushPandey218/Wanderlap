@@ -1,0 +1,61 @@
+name: Bug report
+description: Something in Wanderlap isn't working as expected
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for helping improve Wanderlap. Please check the [latest release](https://github.com/AyushPandey218/Wanderlap/releases/latest) first — the bug may already be fixed.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open Today
+        2. Press Start Day 7
+        3. …
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Bike connection (Bluetooth)
+        - Ride / navigation map
+        - Journey, stats or ride history
+        - Google sign-in or Drive sync
+        - Reminders or notifications
+        - App updates
+        - Something else
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Wanderlap version
+      description: Shown in Profile.
+      placeholder: "0.5.1"
+    validations:
+      required: true
+  - type: input
+    id: phone
+    attributes:
+      label: Phone and Android version
+      placeholder: "Pixel 8, Android 15"
+    validations:
+      required: true
+  - type: input
+    id: bike
+    attributes:
+      label: Bike or trainer (if it's a ride or connection problem)
+      placeholder: "Brand and model"
+  - type: textarea
+    id: extra
+    attributes:
+      label: Screenshots or anything else
+      description: Please don't include your email, Drive links or device Bluetooth addresses.

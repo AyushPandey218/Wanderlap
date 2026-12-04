@@ -1,0 +1,48 @@
+name: Bike compatibility
+description: Report whether your indoor bike or trainer works with Wanderlap
+labels: [bike-support]
+body:
+  - type: markdown
+    attributes:
+      value: Wanderlap talks to bikes that use the standard Bluetooth **FTMS** (Fitness Machine Service) profile. Reports like this help other riders know what works.
+  - type: input
+    id: bike
+    attributes:
+      label: Bike or trainer
+      placeholder: "Brand and model"
+    validations:
+      required: true
+  - type: dropdown
+    id: result
+    attributes:
+      label: How well does it work?
+      options:
+        - Works fully (speed, cadence and power)
+        - Connects, but some data is missing or wrong
+        - Shows up, but won't connect
+        - Doesn't show up at all
+    validations:
+      required: true
+  - type: checkboxes
+    id: data
+    attributes:
+      label: Data you can see while riding
+      options:
+        - label: Speed
+        - label: Cadence
+        - label: Power
+  - type: input
+    id: phone
+    attributes:
+      label: Phone and Android version
+      placeholder: "Galaxy S23, Android 14"
+  - type: input
+    id: version
+    attributes:
+      label: Wanderlap version
+      placeholder: "0.5.1"
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes
+      description: Anything else, such as the bike's own app or firmware version. Please don't include Bluetooth device addresses.
