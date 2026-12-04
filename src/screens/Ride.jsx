@@ -1,0 +1,132 @@
+import { useEffect, useRef, useState } from "react";
+import { Pause, Play, Square, Maximize2, LocateFixed, Landmark } from "lucide-react";
+import CityWeather from "../ui/CityWeather.jsx";
+import { Glass } from "../glass/Glass.jsx";
+import RideMap from "../map/RideMap.jsx";
+import TurnIcon from "../ui/TurnIcon.jsx";
+import Sheet from "../ui/Sheet.jsx";
+import { navigationAt, instruction } from "../ride/navigation.js";
+import { clock, dist, short, speed as fmtSpeed } from "../lib/format.js";
+
+export default function Ride({ route, landmarks = [], ride, bike, settings, setSetting, day, onConnect }) {
+  const [following, setFollowing] = useState(true);
+  const [confirm, setConfirm] = useState(false);
+  const units = settings.units;
+  const meters = ride.ride.meters;
+  const nav = navigationAt(route, meters);
+  const after = route.maneuvers.find((m) => m.at > nav.upcoming.at + 0.5);
+  const live = ride.fresh ? bike.data.speed || 0 : 0;
+  const spd = fmtSpeed(live, units);
+  const eta = live > 0.5 ? Math.ceil(nav.remaining / (live / 3.6) / 60) : null;
+  const pct = Math.min(100, (meters / route.length) * 100);
+  const cadence = ride.fresh && bike.data.cadence !== undefined ? Math.round(bike.data.cadence) : null;
+  const power = ride.fresh && bike.data.power !== undefined ? Math.max(0, bike.data.power) : null;
+  const riding = ride.phase === "riding";
+  // A landmark card shows from 150 m before a sight until 40 m after it.
+  const near = landmarks.find((l) => meters >= l.at - 150 && meters <= l.at + 40) || null;
+  const counting = ride.phase === "countdown";
+  // Show "GO" briefly when the countdown hands over to the ride.
+  const [go, setGo] = useState(false);
+  const wasCounting = useRef(false);
+  useEffect(() => {
+    if (wasCounting.current && riding) {
+      setGo(true);
+      const t = setTimeout(() => setGo(false), 900);
+      wasCounting.current = false;
+      return () => clearTimeout(t);
+    }
+    if (counting) wasCounting.current = true;
+  }, [ride.phase]);
+
+  return (
+    <div className={`ride ${counting || go ? "counting" : ""}`}>
+      <RideMap route={route} meters={meters} following={following} onFollowChange={setFollowing} buildings={settings.buildings}
+        padding={{ top: 230, bottom: 330, left: 0, right: 0 }} landmarks={landmarks} nearAt={near?.at ?? null} />
+
+      {near && !counting && (
+        <Glass className="landmark-card" key={near.at} z={10} tint={0.4} refraction={14} aria-live="polite">
+          <div className="lm-icon"><Landmark size={20} aria-hidden="true" /></div>
+          <div className="lm-copy">
+            <span className="lm-kind">{near.kind}{meters < near.at ? ` · ${short(near.at - meters, units)} ahead` : " · you’re here"}</span>
+            <b>{near.name}</b>
+            {near.desc && <span className="lm-desc">{near.desc}</span>}
+          </div>
+        </Glass>
+      )}
+
+      <Glass className="turn-banner" z={10} tint={0.38} refraction={16} aria-live="polite">
+        <div className="turn-icon"><TurnIcon step={nav.upcoming} size={30} /></div>
+        <div className="turn-copy">
+          <b>{nav.upcoming.type === "arrive" ? short(nav.remaining, units) : short(nav.turnDistance, units)}</b>
+          <span>{nav.upcoming.type === "arrive" ? "to the finish" : `${nav.instruction}${nav.nextStreet ? ` onto ${nav.nextStreet}` : ""}`}</span>
+        </div>
+        <span className="ride-tag">{counting ? "READY" : ride.phase === "paused" ? "PAUSED" : "LIVE"}</span>
+      </Glass>
+      {after && nav.upcoming.type !== "arrive" && (
+        <p className="then-chip">Then {instruction(after).toLowerCase()} in {short(after.at - nav.upcoming.at, units)}</p>
+      )}
+
+      <div className="map-buttons">
+        <button className="round-glass" aria-label={following ? "Show whole route" : "Follow rider"} onClick={() => setFollowing(!following)}>
+          {following ? <Maximize2 size={19} /> : <LocateFixed size={19} />}
+        </button>
+      </div>
+      <p className="road-chip">{nav.street}</p>
+
+      {(counting || go) && (
+        <div className="countdown" data-glass-alpha="" role="timer" aria-live="assertive" aria-label={counting ? `Starting in ${ride.count}` : "Go"}>
+          <Glass className="countdown-ring" tint={0.28} refraction={22} radius={999} z={11}>
+            <svg className="countdown-progress" viewBox="0 0 100 100" aria-hidden="true">
+              <circle cx="50" cy="50" r="46" />
+              {counting && <circle key={ride.count} className="sweep" cx="50" cy="50" r="46" />}
+            </svg>
+            <b key={counting ? ride.count : "go"} className={counting ? "num" : "num go"}>{counting ? ride.count : "GO"}</b>
+          </Glass>
+          {counting && <p className="countdown-hint">Get pedalling</p>}
+        </div>
+      )}
+
+      <Glass as="section" className="hud" z={10} tint={0.42} refraction={18} aria-label="Ride stats">
+        {ride.notice && <p className="hud-notice" role="status">{ride.notice}{bike.status !== "connected" && <button className="link" onClick={onConnect}>Reconnect</button>}</p>}
+        <div className="hud-top">
+          <div className="speed"><b>{Math.round(Number(spd.value))}</b><span>{spd.unit}</span></div>
+          <div className="hud-grid">
+            <div><b>{dist(meters, units).value}<small> {units}</small></b><span>Ridden</span></div>
+            <div><b>{clock(ride.ride.seconds)}</b><span>Time</span></div>
+            <div><b>{cadence ?? "–"}<small> rpm</small></b><span>Cadence</span></div>
+            <div><b>{power ?? "–"}<small> W</small></b><span>Power</span></div>
+          </div>
+        </div>
+        <div className="hud-progress">
+          <div className="bar" role="progressbar" aria-label="Route progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct)}><span style={{ width: `${pct}%` }} /></div>
+          <div className="row small muted"><span><b className="bright">{dist(nav.remaining, units).value} {units}</b> to finish</span><span className="hud-right"><CityWeather point={route.points[0]} units={units} compact className="hud-weather" />{eta ? `~${eta} min` : `Day ${day}`}</span></div>
+        </div>
+        {counting ? (
+        <div className="hud-actions">
+          <button className="secondary wide" onClick={ride.cancel}>Cancel</button>
+        </div>
+        ) : (
+        <div className="hud-actions">
+          <button className="primary" onClick={riding ? ride.pause : () => !ride.resume() && onConnect()}>
+            {riding ? <Pause size={17} fill="currentColor" aria-hidden="true" /> : <Play size={17} fill="currentColor" aria-hidden="true" />}
+            {riding ? "Pause" : "Resume"}
+          </button>
+          <button className="square-button" aria-label="End ride" onClick={() => { ride.pause(); setConfirm(true); }}>
+            <Square size={16} fill="currentColor" />
+          </button>
+        </div>
+        )}
+      </Glass>
+
+      {confirm && (
+        <Sheet title="End this ride?" onClose={() => setConfirm(false)}>
+          <p className="muted">You’ve ridden {dist(meters, units).value} of {dist(route.length, units).value} {units}. The ride is saved, but Day {day} only counts once you finish the whole route — you can start it again any time.</p>
+          <div className="sheet-actions">
+            <button className="primary" onClick={() => { setConfirm(false); ride.resume(); }}>Keep riding</button>
+            <button className="secondary danger" onClick={() => { setConfirm(false); ride.finish(false); }}>End ride</button>
+          </div>
+        </Sheet>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,124 @@
+import { Check, Flame, Lock, Share2, RotateCcw, Landmark, Trophy } from "lucide-react";
+import Sheet from "../ui/Sheet.jsx";
+import Stamp from "../ui/Stamp.jsx";
+import { stamps } from "../journey/passport.js";
+import { renderCard, shareCanvas } from "../share/card.js";
+import { Glass } from "../glass/Glass.jsx";
+import MiniMap from "../map/MiniMap.jsx";
+import { streak, totals } from "../journey/journey.js";
+import { getRoute } from "../journey/routes.js";
+import { clock, dist } from "../lib/format.js";
+import { useEffect, useState } from "react";
+
+export default function Complete({ record, journey, today, onDone }) {
+  const units = journey.settings.units;
+  const [points, setPoints] = useState(null);
+  useEffect(() => { getRoute(record.routeId).then((r) => setPoints(r.points)).catch(() => {}); }, [record.routeId]);
+  const counted = record.completed;
+  const t = totals(journey);
+  const s = streak(journey, today);
+  const avg = record.seconds > 0 ? (record.meters / record.seconds) * 3.6 : 0;
+  const avgShown = units === "mi" ? avg / 1.609344 : avg;
+  const stamp = record.newStamp ? stamps(journey).find((x) => x.country === record.country) : null;
+  // Share card: rendered on demand; offered automatically on checkpoint days.
+  const [card, setCard] = useState(null); // { url, canvas } | "loading"
+  const [sharing, setSharing] = useState(false);
+  async function openCard() {
+    if (!points) return;
+    setCard("loading");
+    const canvas = await renderCard({ record, points, check: record.check, totals: t, streak: s, units });
+    setCard({ canvas, url: canvas.toDataURL("image/png") });
+  }
+  useEffect(() => {
+    if (!record.check || !points) return;
+    const id = setTimeout(openCard, 1400);
+    return () => clearTimeout(id);
+  }, [points]);
+  async function share() {
+    if (!card?.canvas) return;
+    setSharing(true);
+    try { await shareCanvas(card.canvas, record.day); } catch {}
+    setSharing(false);
+  }
+  return (
+    <div className="complete" data-glass-alpha="">
+      <header className="complete-head">
+        <div className={`badge ${counted ? "" : "muted-badge"}`}>{counted ? <Check size={30} strokeWidth={2.6} /> : <RotateCcw size={26} />}</div>
+        <p className="eyebrow">{counted ? `DAY ${record.day} COMPLETE` : "RIDE SAVED"}</p>
+        <h1>{counted ? <>You rode<br />{record.name}.</> : "Not quite there."}</h1>
+        <p className="muted">{record.city}, {record.country}{counted && t.countries ? ` · ${t.countries} ${t.countries === 1 ? "country" : "countries"} so far` : ""}</p>
+      </header>
+
+      <Glass as="section" className="card result-card" tint={0.3}>
+        {points && <MiniMap points={points} className="result-map" label={`Map of ${record.name}`} />}
+        <div className="six">
+          <div><b>{dist(record.meters, units).value}<small> {units}</small></b><span>Distance</span></div>
+          <div><b>{clock(record.seconds)}</b><span>Ride time</span></div>
+          <div><b>{avgShown.toFixed(1)}</b><span>Avg {units === "mi" ? "mph" : "km/h"}</span></div>
+          <div><b>{record.avgCadence ?? "–"}</b><span>Avg rpm</span></div>
+          <div><b>{record.avgPower ?? "–"}<small> W</small></b><span>Avg power</span></div>
+          <div><b>{record.energy ?? "–"}</b><span>kcal</span></div>
+        </div>
+      </Glass>
+
+      {stamp && (
+        <Glass className="card stamp-card" tint={0.3}>
+          <Stamp stamp={stamp} size={92} className="stamp-new" />
+          <div><span className="eyebrow">NEW PASSPORT STAMP</span><b>{record.country}</b><span className="muted small">Your first ride in {record.country}.</span></div>
+        </Glass>
+      )}
+
+      {record.check && (
+        <Glass className="card row-card checkpoint-card" tint={0.3}>
+          <Trophy size={22} className="warm" aria-hidden="true" />
+          <div className="grow"><b>{record.check.title}</b><span className="muted small">{record.check.sub}</span></div>
+          <button className="pill-button" onClick={openCard} disabled={!points}>Share</button>
+        </Glass>
+      )}
+
+      {record.landmarks?.length > 0 && (
+        <Glass as="section" className="card sights-card" tint={0.32} aria-label="Sights you passed">
+          <b>Sights you passed</b>
+          <ul>
+            {record.landmarks.map((l) => (<li key={l.name}><Landmark size={15} aria-hidden="true" /><span>{l.name}</span><small>{l.kind}</small></li>))}
+          </ul>
+          <span className="fine">From Wikipedia</span>
+        </Glass>
+      )}
+
+      {counted ? (
+        <>
+          <div className="pair" data-glass-alpha="">
+            <Glass className="mini-stat warm-card" tint={0.32}><Flame size={20} className="warm" aria-hidden="true" /><div><b>{s}-day streak</b><span>Keep it going tomorrow</span></div></Glass>
+            <Glass className="mini-stat" tint={0.32}><div><b>{dist(t.meters, units, 1).value} {units}</b><span>Journey total</span></div></Glass>
+          </div>
+          <Glass className="card row-card" tint={0.32}>
+            <Lock size={22} className="cool" aria-hidden="true" />
+            <div><b>Day {record.day + 1} unlocks tomorrow</b><span className="muted small">Your next route stays a surprise until then.</span></div>
+          </Glass>
+        </>
+      ) : (
+        <Glass className="card row-card" tint={0.32}>
+          <RotateCcw size={22} className="cool" aria-hidden="true" />
+          <div><b>{`Day ${journey.day} is still waiting`}</b>
+            <span className="muted small">Finish the whole route to unlock the next day. It stays yours until you do.</span></div>
+        </Glass>
+      )}
+
+      <div className="complete-actions">
+        <button className="primary big" onClick={onDone}>Done</button>
+        {counted && <button className="square-button big" aria-label="Share ride" onClick={openCard} disabled={!points}><Share2 size={20} /></button>}
+      </div>
+
+      {card && (
+        <Sheet title={record.check ? record.check.title : `Share Day ${record.day}`} onClose={() => setCard(null)}>
+          <div className="card-preview">{card === "loading" ? <div className="card-img skeleton" /> : <img className="card-img" src={card.url} alt={`Share card for Day ${record.day}`} />}</div>
+          <div className="sheet-actions">
+            <button className="primary" onClick={share} disabled={card === "loading" || sharing}><Share2 size={17} aria-hidden="true" /> {sharing ? "Opening…" : "Share"}</button>
+            <button className="secondary" onClick={() => setCard(null)}>Not now</button>
+          </div>
+        </Sheet>
+      )}
+    </div>
+  );
+}

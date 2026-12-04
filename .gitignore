@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.npm-cache/
+release/*.apk
+android/local.properties
+android/.gradle/
+android/build/
+android/app/build/
+android/app/src/main/assets/public/
+.env
+.env.local
