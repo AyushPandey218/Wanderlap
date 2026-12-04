@@ -4,6 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/AyushPandey218/Wanderlap/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/AyushPandey218/Wanderlap?style=for-the-badge&color=5ab0ff&labelColor=0b1428&label=release"></a>
+  <a href="https://github.com/AyushPandey218/Wanderlap/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/AyushPandey218/Wanderlap/total?style=for-the-badge&color=c9a6ff&labelColor=0b1428&label=downloads"></a>
   <img alt="Android" src="https://img.shields.io/badge/Android-7.0%2B-7ee0b0?style=for-the-badge&logo=android&logoColor=white&labelColor=0b1428">
   <a href="https://github.com/AyushPandey218/Wanderlap/actions/workflows/check.yml"><img alt="Checks" src="https://img.shields.io/github/actions/workflow/status/AyushPandey218/Wanderlap/check.yml?branch=main&style=for-the-badge&label=checks&labelColor=0b1428"></a>
   <img alt="Licence" src="https://img.shields.io/badge/licence-MIT-ffc861?style=for-the-badge&labelColor=0b1428">
