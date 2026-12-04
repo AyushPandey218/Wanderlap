@@ -527,3 +527,17 @@ html:not(.map-glass) .view-ride .countdown-ring { background: rgba(16, 24, 40, 0
 .history section { display: flex; flex-direction: column; gap: 14px; }
 .history .list-card { padding-top: 0; padding-bottom: 0; }
 .history .list-card li:first-child { border-top: 0; }
+
+/* ---------- App updates ---------- */
+.update-version { font-size: 15px; display: flex; align-items: baseline; gap: 6px; font-variant-numeric: tabular-nums; }
+.update-version b { font-size: 20px; color: var(--accent); }
+.update-notes { display: flex; flex-direction: column; gap: 6px; max-height: 34vh; overflow: auto; padding: 12px 14px; border-radius: 16px; background: rgba(255, 255, 255, 0.05); font-size: 14px; line-height: 1.45; color: #d6e2f0; }
+.update-notes b { font-size: 14px; margin-top: 4px; }
+.update-notes .bullet { padding-left: 16px; position: relative; }
+.update-notes .bullet::before { content: ""; position: absolute; left: 4px; top: 0.6em; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
+.update-permission { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: 16px; background: rgba(255, 184, 107, 0.1); color: #ffd9ae; font-size: 14px; line-height: 1.45; }
+.update-permission svg { flex-shrink: 0; margin-top: 1px; }
+.update-progress { display: flex; flex-direction: column; gap: 8px; }
+.update-progress .bar span { transition: width 0.3s ease; }
+a.primary { text-decoration: none; }
+.version-row .muted { font-variant-numeric: tabular-nums; }

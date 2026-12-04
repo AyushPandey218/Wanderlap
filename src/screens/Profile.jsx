@@ -3,6 +3,7 @@ import { Bluetooth, ChevronRight, ExternalLink, RefreshCw, LogOut, CloudOff, Loa
 import Avatar from "../ui/Avatar.jsx";
 import { sheetUrl } from "../account/sheets.js";
 import { configured } from "../account/google.js";
+import { APP_VERSION } from "../config.js";
 import { Glass } from "../glass/Glass.jsx";
 import Sheet from "../ui/Sheet.jsx";
 import { DAYS } from "../journey/stages.js";
@@ -24,7 +25,7 @@ function ago(ms) {
   return m < 1 ? "just now" : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : new Date(ms).toLocaleDateString();
 }
 
-function AccountCard({ account, sync, onSignIn, onSignOut, onSyncNow }) {
+function AccountCard({ account, sync, onSignIn, onSignOut, onSyncNow, onCheckUpdates }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   if (!account) {
@@ -67,11 +68,12 @@ function AccountCard({ account, sync, onSignIn, onSignOut, onSyncNow }) {
   );
 }
 
-export default function Profile({ journey, bike, settings, setSetting, onBike, onRestart, sync = {}, onSignIn, onSignOut, onSyncNow }) {
+export default function Profile({ journey, bike, settings, setSetting, onBike, onRestart, sync = {}, onSignIn, onSignOut, onSyncNow, onCheckUpdates }) {
   const [confirm, setConfirm] = useState(false);
   const started = new Date(journey.startedOn + "T00:00").toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
   const on = bike.status === "connected";
   const [reminderNote, setReminderNote] = useState("");
+  const [checking, setChecking] = useState(false);
   async function toggleReminder(v) {
     if (!v) return setSetting("reminder", false);
     const p = await reminderPermission();
@@ -142,6 +144,14 @@ export default function Profile({ journey, bike, settings, setSetting, onBike, o
         {reminderNote && <p className="fine setting-note">{reminderNote}</p>}
       </Glass>
       <p className="fine pad">Skipped once you’ve ridden that day.</p>
+
+      <p className="section-label">APP</p>
+      <Glass as="section" className="card list" tint={0.32}>
+        <div className="setting version-row"><span>Version</span><span className="muted">{APP_VERSION}</span></div>
+        <button className="setting link-row" onClick={async () => { setChecking(true); await onCheckUpdates?.(); setChecking(false); }} disabled={checking}>
+          <span>{checking ? "Checking…" : "Check for updates"}</span><ChevronRight size={18} aria-hidden="true" />
+        </button>
+      </Glass>
 
       <p className="section-label">YOUR DATA</p>
       <Glass as="section" className="card list" tint={0.32}>

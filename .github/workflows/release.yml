@@ -1,0 +1,85 @@
+name: Release
+# Push a tag like v0.4.0 (matching "version" in package.json) to build a signed APK and publish it
+# as a GitHub release. The app checks these releases for in-app updates.
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Skip if this release was already published by hand
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" --json assets --jq '.assets[].name' 2>/dev/null | grep -q '\.apk$'; then
+            echo "Release $GITHUB_REF_NAME already has an APK; nothing to do."
+            echo "SKIP=1" >> "$GITHUB_ENV"
+          fi
+      - uses: actions/setup-node@v4
+        if: env.SKIP != '1'
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        if: env.SKIP != '1'
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: android-actions/setup-android@v3
+        if: env.SKIP != '1'
+
+      - name: Check the tag matches package.json
+        if: env.SKIP != '1'
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          [ "v$VERSION" = "$GITHUB_REF_NAME" ] || { echo "Tag $GITHUB_REF_NAME does not match package.json version $VERSION"; exit 1; }
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      - name: Check the release secrets are set
+        if: env.SKIP != '1'
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          CID: ${{ secrets.VITE_GOOGLE_WEB_CLIENT_ID }}
+        run: |
+          [ -n "$KS" ] || { echo "Missing secret ANDROID_KEYSTORE_BASE64 (see docs/RELEASING.md)"; exit 1; }
+          [ -n "$CID" ] || { echo "Missing secret VITE_GOOGLE_WEB_CLIENT_ID (see docs/RELEASING.md)"; exit 1; }
+
+      - run: npm ci
+        if: env.SKIP != '1'
+      - run: npm test
+        if: env.SKIP != '1'
+      - name: Build the web app
+        if: env.SKIP != '1'
+        env:
+          VITE_GOOGLE_WEB_CLIENT_ID: ${{ secrets.VITE_GOOGLE_WEB_CLIENT_ID }}
+        run: npm run android:sync
+
+      - name: Build the signed APK
+        if: env.SKIP != '1'
+        working-directory: android
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/release.jks"
+          chmod +x gradlew
+          ./gradlew assembleRelease
+          rm -f "$RUNNER_TEMP/release.jks"
+          mkdir -p ../out
+          cp app/build/outputs/apk/release/app-release.apk "../out/Wanderlap-$VERSION.apk"
+
+      - name: Publish the GitHub release
+        if: env.SKIP != '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NOTES=$(awk -v v="$VERSION" '$0 ~ "^## " v"( |$)" {f=1; next} /^## / && f {exit} f' CHANGELOG.md)
+          [ -n "$NOTES" ] || NOTES="Wanderlap $VERSION"
+          gh release create "$GITHUB_REF_NAME" "out/Wanderlap-$VERSION.apk" --title "Wanderlap $VERSION" --notes "$NOTES"

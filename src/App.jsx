@@ -29,6 +29,8 @@ import { signIn, signOut } from "./account/google.js";
 import { sync, syncState, recordError, resetSync, archiveJourney } from "./account/sync.js";
 import { saveSamples } from "./account/samples.js";
 import { packSamples } from "./account/records.js";
+import UpdateSheet from "./ui/UpdateSheet.jsx";
+import { checkForUpdate } from "./lib/updates.js";
 
 export default function App() {
   const bike = useBike();
@@ -108,6 +110,23 @@ export default function App() {
   }
   const showWelcome = intro !== "playing" && !journey.account && !journey.signInSkipped && view === "tabs";
   const [detail, setDetail] = useState(null); // ride shown in RideDetail
+
+  // App updates: look for a newer GitHub release shortly after start (at most every 6 hours).
+  const [update, setUpdate] = useState(null);
+  useEffect(() => {
+    if (intro !== "done") return;
+    const t = setTimeout(() => checkForUpdate().then((u) => u && setUpdate(u)).catch(() => {}), 1500);
+    return () => clearTimeout(t);
+  }, [intro]);
+  async function manualUpdateCheck() {
+    try {
+      const u = await checkForUpdate({ force: true });
+      if (u) setUpdate(u);
+      else setToast("You have the latest version of Wanderlap.");
+    } catch {
+      setToast("Couldn’t reach GitHub. Check your connection and try again.");
+    }
+  }
   const [detailFrom, setDetailFrom] = useState("tabs");
 
   // Roll over at midnight / when the app comes back.
@@ -219,6 +238,7 @@ export default function App() {
       journey: <Journey journey={journey} today={today} />,
       stats: <Stats journey={journey} today={today} onHistory={() => setView("history")} onOpen={(r) => { setDetail(r); setDetailFrom("tabs"); setView("detail"); }} />,
       profile: <Profile journey={journey} bike={bike} settings={settings} setSetting={setSetting} onBike={() => setSheet("connect")}
+        onCheckUpdates={manualUpdateCheck}
         sync={syncInfo} onSignIn={doSignIn} onSignOut={doSignOut} onSyncNow={runSync}
         onRestart={async () => {
           if (journey.account) await archiveJourney(journey.startedOn);
@@ -242,6 +262,7 @@ export default function App() {
       <div className={`app view-${view}`}>{screen}</div>
       {toast && <p className="toast" role="status">{toast}</p>}
       {intro !== "done" && <Intro onReveal={() => setIntro("revealing")} onDone={() => setIntro("done")} />}
+      {update && view !== "ride" && !showWelcome && <UpdateSheet info={update} onClose={() => setUpdate(null)} />}
       {sheet === "connect" && (
         <ConnectSheet bike={bike}
           onClose={() => { setSheet(null); bike.stopScan(); }}

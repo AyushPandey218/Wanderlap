@@ -1,4 +1,4 @@
-node_modules/
+node_modules
 dist/
 .npm-cache/
 release/*.apk
@@ -9,3 +9,8 @@ android/app/build/
 android/app/src/main/assets/public/
 .env
 .env.local
+
+# Release signing key: never commit
+*.jks
+keystore.properties
+keys/
