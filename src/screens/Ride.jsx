@@ -3,6 +3,8 @@ import { Pause, Play, Square, Maximize2, LocateFixed, Landmark } from "lucide-re
 import CityWeather from "../ui/CityWeather.jsx";
 import { Glass } from "../glass/Glass.jsx";
 import RideMap from "../map/RideMap.jsx";
+import NativeRideMapView from "../map/NativeRideMapView.jsx";
+import { nativeMapAvailable } from "../map/nativeMap.js";
 import TurnIcon from "../ui/TurnIcon.jsx";
 import Sheet from "../ui/Sheet.jsx";
 import { navigationAt, instruction } from "../ride/navigation.js";
@@ -11,6 +13,7 @@ import { clock, dist, short, speed as fmtSpeed } from "../lib/format.js";
 export default function Ride({ route, landmarks = [], ride, bike, settings, setSetting, day, onConnect }) {
   const [following, setFollowing] = useState(true);
   const [confirm, setConfirm] = useState(false);
+  const [nativeFailed, setNativeFailed] = useState(false); // native map couldn't start: use the web map
   const units = settings.units;
   const meters = ride.ride.meters;
   const nav = navigationAt(route, meters);
@@ -40,8 +43,14 @@ export default function Ride({ route, landmarks = [], ride, bike, settings, setS
 
   return (
     <div className={`ride ${counting || go ? "counting" : ""}`}>
-      <RideMap route={route} meters={meters} following={following} onFollowChange={setFollowing} buildings={settings.buildings} glassEffect={!!settings.rideGlass}
+      {nativeMapAvailable() && !nativeFailed ? (
+        <NativeRideMapView route={route} meters={meters} following={following} buildings={settings.buildings}
+          padding={{ top: 230, bottom: 330, left: 0, right: 0 }} landmarks={landmarks} nearAt={near?.at ?? null}
+          hidePuck={counting || go} onFail={() => setNativeFailed(true)} />
+      ) : (
+        <RideMap route={route} meters={meters} following={following} onFollowChange={setFollowing} buildings={settings.buildings} glassEffect={!!settings.rideGlass}
         padding={{ top: 230, bottom: 330, left: 0, right: 0 }} landmarks={landmarks} nearAt={near?.at ?? null} />
+      )}
 
       {near && !counting && (
         <Glass className="landmark-card" key={near.at} z={10} tint={0.4} refraction={14} aria-live="polite">

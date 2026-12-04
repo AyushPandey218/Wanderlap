@@ -2,6 +2,12 @@
 
 Each version's section becomes the notes of its GitHub release and is shown in the app's update sheet.
 
+## 0.5.0
+
+- **Native ride map.** The ride map is now drawn by Android itself (MapLibre Native) instead of inside the app's web view — no more black screens mid-ride, and smoother at the same time.
+- **Today's route is saved for offline.** The map around your route downloads in the background, so the ride doesn't depend on your connection.
+- **Every Google account on your phone** now shows in the sign-in sheet, not just the last one you used.
+
 ## 0.4.1
 
 - **Smoother ride map.** Fixes the map going black during rides: the map draws less on the GPU, only redraws when you move, and switches to a lighter map straight away if the phone's graphics reset.

@@ -546,3 +546,8 @@ html:not(.map-glass) .view-ride .countdown-ring { background: rgba(16, 24, 40, 0
 .update-progress .bar span { transition: width 0.3s ease; }
 a.primary { text-decoration: none; }
 .version-row .muted { font-variant-numeric: tabular-nums; }
+
+/* ---------- Native ride map (Android): the map is a native view behind a see-through page ---------- */
+html.native-map, html.native-map body, html.native-map #root, html.native-map .app { background: transparent !important; }
+.map-credit.native { position: fixed; z-index: 3; right: 10px; bottom: calc(var(--safe-bottom) + 302px); margin: 0; padding: 3px 7px; border-radius: 8px; background: rgba(5, 7, 11, 0.55); color: var(--faint); font-size: 9.5px; pointer-events: none; }
+@media (max-height: 720px) { .map-credit.native { bottom: calc(var(--safe-bottom) + 264px); } }

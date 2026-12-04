@@ -31,6 +31,7 @@ import { saveSamples } from "./account/samples.js";
 import { packSamples } from "./account/records.js";
 import UpdateSheet from "./ui/UpdateSheet.jsx";
 import { checkForUpdate } from "./lib/updates.js";
+import { prefetchRoute } from "./map/nativeMap.js";
 
 export default function App() {
   const bike = useBike();
@@ -170,6 +171,8 @@ export default function App() {
     let alive = true;
     setLandmarks(cachedLandmarks(route.id) || []);
     fetchLandmarks(route).then((l) => alive && setLandmarks(l)).catch(() => {});
+    // Download the map around today's route so the ride doesn't depend on the network.
+    prefetchRoute(route).catch(() => {});
     return () => { alive = false; };
   }, [route?.id]);
 

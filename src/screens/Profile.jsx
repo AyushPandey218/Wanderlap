@@ -4,6 +4,7 @@ import Avatar from "../ui/Avatar.jsx";
 import { sheetUrl } from "../account/sheets.js";
 import { configured } from "../account/google.js";
 import { APP_VERSION } from "../config.js";
+import { nativeMapAvailable } from "../map/nativeMap.js";
 import { Glass } from "../glass/Glass.jsx";
 import Sheet from "../ui/Sheet.jsx";
 import { DAYS } from "../journey/stages.js";
@@ -131,7 +132,7 @@ export default function Profile({ journey, bike, settings, setSetting, onBike, o
         </label>
         <Toggle label="Keep screen on while riding" value={settings.keepAwake} onChange={(v) => setSetting("keepAwake", v)} />
         <Toggle label="3D buildings on map" value={settings.buildings} onChange={(v) => setSetting("buildings", v)} />
-        <Toggle label="Glass effect on the ride map" value={!!settings.rideGlass} onChange={(v) => setSetting("rideGlass", v)} />
+        {!nativeMapAvailable() && <Toggle label="Glass effect on the ride map" value={!!settings.rideGlass} onChange={(v) => setSetting("rideGlass", v)} />}
       </Glass>
 
       <p className="section-label">REMINDER</p>

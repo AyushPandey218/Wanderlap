@@ -14,6 +14,7 @@ public class MainActivity extends BridgeActivity implements ModifiedMainActivity
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(AppUpdaterPlugin.class); // in-app updates from GitHub releases
+        registerPlugin(NativeRideMapPlugin.class); // native ride map (MapLibre Native)
         super.onCreate(savedInstanceState);
     }
 
