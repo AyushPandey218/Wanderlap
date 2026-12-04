@@ -137,16 +137,10 @@ export default function Profile({ journey, bike, settings, setSetting, onBike, o
 
       <p className="section-label">REMINDER</p>
       <Glass as="section" className="card list" tint={0.32}>
-        <Toggle label="Daily ride reminder" value={!!settings.reminder} onChange={toggleReminder} />
-        {settings.reminder && (
-          <label className="setting">
-            <span>Remind me at</span>
-            <input type="time" className="time-input" value={settings.reminderTime || "19:00"} onChange={(e) => e.target.value && setSetting("reminderTime", e.target.value)} />
-          </label>
-        )}
+        <Toggle label="Ride reminders" value={!!settings.reminder} onChange={toggleReminder} />
         {reminderNote && <p className="fine setting-note">{reminderNote}</p>}
       </Glass>
-      <p className="fine pad">Skipped once you’ve ridden that day.</p>
+      <p className="fine pad">A nudge at 8 AM, and at 9 PM if your streak is about to end. Skipped once you’ve ridden that day.</p>
 
       <p className="section-label">APP</p>
       <Glass as="section" className="card list" tint={0.32}>

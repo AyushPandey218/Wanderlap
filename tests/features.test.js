@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { checkpoint } from "../src/journey/checkpoints.js";
 import { stamps, isNewStamp } from "../src/journey/passport.js";
-import { nextTimes } from "../src/lib/reminders.js";
+import { reminderSlots, reminderText } from "../src/lib/reminders.js";
 import { describe } from "../src/journey/weather.js";
 import { pickLandmarks } from "../src/journey/landmarks.js";
 
@@ -22,11 +22,20 @@ test("passport: one stamp per country, oldest ride wins, unfinished rides ignore
   assert.equal(isNewStamp({ rides: [ride(4, "Peru"), ...j.rides] }, ride(4, "Peru")), true);
 });
 
-test("reminders: today if still ahead, tomorrow once ridden", () => {
-  const now = new Date(2026, 11, 3, 9, 0);
-  assert.equal(nextTimes("19:00", false, now, 2)[0].getDate(), 3);
-  assert.equal(nextTimes("19:00", true, now, 2)[0].getDate(), 4);
-  assert.equal(nextTimes("08:00", false, now, 2)[0].getDate(), 4);
+test("reminders: morning and evening, skipped once today is ridden", () => {
+  const nine = new Date(2026, 11, 3, 9, 0); // after the morning slot
+  const slots = reminderSlots(false, nine, 2);
+  assert.deepEqual(slots.map((x) => [x.at.getDate(), x.at.getHours(), x.kind]), [[3, 21, "evening"], [4, 8, "morning"], [4, 21, "evening"]]);
+  assert.deepEqual(reminderSlots(true, nine, 2).map((x) => [x.at.getDate(), x.kind]), [[4, "morning"], [4, "evening"]]);
+  assert.equal(reminderSlots(false, new Date(2026, 11, 3, 6, 0), 1)[0].kind, "morning");
+});
+
+test("reminder words: route in the morning, streak at night", () => {
+  const plan = { day: 8, streak: 6, city: "Rome", km: "3.1 km", routeName: "Ponte Garibaldi" };
+  assert.equal(reminderText({ kind: "morning", today: true }, plan).title, "Day 8 is waiting");
+  assert.equal(reminderText({ kind: "evening", today: true }, plan).title, "Your 6-day streak ends at midnight");
+  assert.equal(reminderText({ kind: "evening", today: true }, { ...plan, streak: 0 }).title, "Day 8 is still waiting");
+  assert.equal(reminderText({ kind: "evening", today: false }, plan).title, "Don’t lose your streak");
 });
 
 test("weather codes", () => {

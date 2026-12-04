@@ -1,18 +1,29 @@
-// Daily ride reminder as a phone notification (local, no server).
-// Re-planned whenever the app opens, a ride ends or the setting changes: the next
-// reminder names today's route; the following days get a general nudge.
+// Ride reminders as plain phone notifications (local, no server, never alarms).
+// Two a day, skipped once that day's ride is done:
+//   morning (8:00)  — "Day 8 is waiting: 3.1 km in Rome"
+//   evening (21:00) — "Your 6-day streak ends at midnight"
+// Re-planned whenever the app opens, a ride ends or the setting changes, a week ahead.
 import { Capacitor } from "@capacitor/core";
 import { LocalNotifications } from "@capacitor/local-notifications";
 
-const IDS = [101, 102, 103, 104, 105, 106, 107];
+export const MORNING = 8;
+export const EVENING = 21;
+const DAYS_AHEAD = 7;
+// Old single reminder (101–107) plus the new morning/evening pairs (201–214).
+const OLD_IDS = [101, 102, 103, 104, 105, 106, 107];
+const IDS = Array.from({ length: DAYS_AHEAD * 2 }, (_, i) => 201 + i);
 
-// A plain notification on its own quiet channel: normal priority, no alarm, no wake-up.
+// A plain notification on its own channel: normal priority, no alarm, no wake-up.
 async function channel() {
   try {
-    await LocalNotifications.createChannel({ id: "daily", name: "Daily reminder", description: "One nudge a day to ride", importance: 3, visibility: 1 });
+    await LocalNotifications.createChannel({ id: "daily", name: "Ride reminders", description: "Morning nudge and streak reminder", importance: 3, visibility: 1 });
   } catch {}
 }
 
+export async function notificationStatus() {
+  if (!Capacitor.isNativePlatform()) return "unsupported";
+  return (await LocalNotifications.checkPermissions()).display;
+}
 export async function reminderPermission() {
   if (!Capacitor.isNativePlatform()) return "unsupported";
   const p = await LocalNotifications.checkPermissions();
@@ -20,35 +31,48 @@ export async function reminderPermission() {
   return (await LocalNotifications.requestPermissions()).display;
 }
 
-export function nextTimes(time, doneToday, now = new Date(), count = 7) {
-  const [h, m] = time.split(":").map(Number);
+// The coming reminder slots: [{ at: Date, kind: "morning" | "evening", today: boolean }].
+export function reminderSlots(doneToday, now = new Date(), days = DAYS_AHEAD) {
   const out = [];
-  const d = new Date(now);
-  d.setHours(h, m, 0, 0);
-  if (d <= now || doneToday) d.setDate(d.getDate() + 1);
-  for (let i = 0; i < count; i++) {
-    out.push(new Date(d));
-    d.setDate(d.getDate() + 1);
+  for (let d = 0; d < days; d++) {
+    for (const [kind, hour] of [["morning", MORNING], ["evening", EVENING]]) {
+      const at = new Date(now);
+      at.setDate(at.getDate() + d);
+      at.setHours(hour, 0, 0, 0);
+      if (at <= now) continue;
+      if (d === 0 && doneToday) continue;
+      out.push({ at, kind, today: d === 0 });
+    }
   }
   return out;
 }
 
-// plan: { on, time: "19:00", day, routeName, city, km, doneToday }
+// The words for one reminder. plan: { day, streak, routeName, city, km, doneToday }
+export function reminderText(slot, plan) {
+  const s = plan.streak || 0;
+  if (slot.kind === "morning") {
+    if (slot.today && plan.city)
+      return { title: `Day ${plan.day} is waiting`, body: `${plan.km} in ${plan.city} — ${plan.routeName}. One lap at a time.` };
+    return { title: "A new road is waiting", body: "Today’s route is somewhere new in the world. Ready when you are." };
+  }
+  if (slot.today) {
+    if (s > 0) return { title: `Your ${s}-day streak ends at midnight`, body: `Ride Day ${plan.day}${plan.city ? ` in ${plan.city}` : ""} to keep it going.` };
+    return { title: `Day ${plan.day} is still waiting`, body: "There’s still time to ride today’s route." };
+  }
+  return { title: "Don’t lose your streak", body: "Today’s ride is still waiting — your streak resets at midnight." };
+}
+
 export async function scheduleReminders(plan) {
   if (!Capacitor.isNativePlatform()) return;
   try {
-    await LocalNotifications.cancel({ notifications: IDS.map((id) => ({ id })) });
+    await LocalNotifications.cancel({ notifications: [...OLD_IDS, ...IDS].map((id) => ({ id })) });
     if (!plan.on) return;
     if ((await LocalNotifications.checkPermissions()).display !== "granted") return;
     await channel();
-    const times = nextTimes(plan.time, plan.doneToday);
-    const notifications = times.map((at, i) => ({
+    const notifications = reminderSlots(plan.doneToday).map((slot, i) => ({
       id: IDS[i],
-      title: i === 0 && !plan.doneToday ? `Day ${plan.day} is waiting` : "Time for today’s lap",
-      body: i === 0 && !plan.doneToday && plan.city
-        ? `${plan.km} in ${plan.city} — ${plan.routeName}. Keep your streak going.`
-        : "A new route is ready somewhere in the world. One lap at a time.",
-      schedule: { at },
+      ...reminderText(slot, plan),
+      schedule: { at: slot.at },
       isExactNotification: false, // plain notification: never ask for the "Alarms & reminders" permission
       channelId: "daily",
       smallIcon: "ic_stat_wanderlap",

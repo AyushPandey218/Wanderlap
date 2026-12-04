@@ -2,6 +2,11 @@
 
 Each version's section becomes the notes of its GitHub release and is shown in the app's update sheet.
 
+## 0.5.1
+
+- **Smarter reminders.** A morning nudge with today's route, and an evening reminder when your streak is about to end at midnight. Both skip days you've already ridden. No more time picker.
+- Wanderlap asks once, on first launch, whether it may send notifications.
+
 ## 0.5.0
 
 - **Native ride map.** The ride map is now drawn by Android itself (MapLibre Native) instead of inside the app's web view — no more black screens mid-ride, and smoother at the same time.

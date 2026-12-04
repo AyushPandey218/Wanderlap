@@ -42,10 +42,10 @@ test("samples pack into one cell and back", () => {
 
 test("journey and profile key/value tabs round-trip", () => {
   const j = { ...newJourney("2026-11-26"), day: 8, lastCompletedOn: "2026-12-03", assignment: { day: 8, routeId: "s01-x", assignedOn: "2026-12-04" }, ridden: ["a", "b"],
-    settings: { units: "mi", keepAwake: false, buildings: true, reminder: true, reminderTime: "07:30", weight: 72.5 }, account: { name: "Ayush", email: "a@example.com" } };
+    settings: { units: "mi", keepAwake: false, buildings: true, reminder: true, weight: 72.5 }, account: { name: "Ayush", email: "a@example.com" } };
   const back = kvToJourney(journeyToKV(j));
   assert.deepEqual(back, { startedOn: "2026-11-26", day: 8, lastCompletedOn: "2026-12-03", assignment: { routeId: "s01-x", day: 8, assignedOn: "2026-12-04" }, ridden: ["a", "b"] });
-  assert.deepEqual(kvToSettings(profileToKV(j)), { units: "mi", keepAwake: false, buildings: true, reminder: true, reminderTime: "07:30", weight: 72.5 });
+  assert.deepEqual(kvToSettings(profileToKV(j)), { units: "mi", keepAwake: false, buildings: true, reminder: true, weight: 72.5 });
   assert.equal(kvToJourney([]), null);
 });
 

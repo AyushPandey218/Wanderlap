@@ -102,8 +102,7 @@ export function profileToKV(j) {
     ["Units", s.units],
     ["Keep screen on while riding", yes(s.keepAwake)],
     ["3D buildings", yes(s.buildings)],
-    ["Daily reminder", yes(s.reminder)],
-    ["Reminder time", s.reminderTime || "19:00"],
+    ["Ride reminders", yes(s.reminder)],
   ];
 }
 export function kvToSettings(rows) {
@@ -111,9 +110,8 @@ export function kvToSettings(rows) {
   const out = {};
   if (m["Units"] === "km" || m["Units"] === "mi") out.units = m["Units"];
   if (m["Weight (kg)"] !== "" && m["Weight (kg)"] !== undefined) out.weight = Number(m["Weight (kg)"]) || undefined;
-  for (const [k, key] of [["Keep screen on while riding", "keepAwake"], ["3D buildings", "buildings"], ["Daily reminder", "reminder"]])
+  for (const [k, key] of [["Keep screen on while riding", "keepAwake"], ["3D buildings", "buildings"], ["Ride reminders", "reminder"], ["Daily reminder", "reminder"]])
     if (m[k] === "Yes" || m[k] === "No") out[key] = m[k] === "Yes";
-  if (/^\d{2}:\d{2}$/.test(m["Reminder time"] || "")) out.reminderTime = m["Reminder time"];
   return out;
 }
 

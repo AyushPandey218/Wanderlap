@@ -5,13 +5,13 @@ import { GlassProvider } from "./glass/Glass.jsx";
 import { useBike } from "./bike/useBike.js";
 import { useRide } from "./ride/useRide.js";
 import { loadJourney, saveJourney } from "./journey/storage.js";
-import { assign, recordRide, todayStatus, localDate, newJourney } from "./journey/journey.js";
+import { assign, recordRide, todayStatus, localDate, newJourney, streak } from "./journey/journey.js";
 import { loadStage, getRoute } from "./journey/routes.js";
 import { stageForDay } from "./journey/stages.js";
 import { cachedLandmarks, fetchLandmarks } from "./journey/landmarks.js";
 import { isNewStamp } from "./journey/passport.js";
 import { checkpoint } from "./journey/checkpoints.js";
-import { scheduleReminders } from "./lib/reminders.js";
+import { scheduleReminders, reminderPermission } from "./lib/reminders.js";
 import { dist } from "./lib/format.js";
 import TabBar from "./ui/TabBar.jsx";
 import Today from "./screens/Today.jsx";
@@ -110,6 +110,17 @@ export default function App() {
     setJourney((j) => ({ ...j, account: null, signInSkipped: true }));
   }
   const showWelcome = intro !== "playing" && !journey.account && !journey.signInSkipped && view === "tabs";
+
+  // First launch: ask for notification permission once (after the welcome screen), and turn the
+  // reminders on if the rider allows it.
+  useEffect(() => {
+    if (intro !== "done" || showWelcome || journey.notificationsAsked) return;
+    const t = setTimeout(async () => {
+      const p = await reminderPermission().catch(() => "denied");
+      setJourney((j) => ({ ...j, notificationsAsked: true, settings: { ...j.settings, reminder: p === "granted" ? true : j.settings.reminder } }));
+    }, 900);
+    return () => clearTimeout(t);
+  }, [intro, showWelcome, journey.notificationsAsked]);
   const [detail, setDetail] = useState(null); // ride shown in RideDetail
 
   // App updates: look for a newer GitHub release shortly after start (at most every 6 hours).
@@ -176,19 +187,20 @@ export default function App() {
     return () => { alive = false; };
   }, [route?.id]);
 
-  // Daily reminder: re-plan whenever the day, route or setting changes (and on every app open).
+  // Reminders (morning + streak-ending): re-plan whenever the day, route or setting changes, and on every open.
   const settingsRef = journey.settings;
+  const currentStreak = streak(journey, today);
   useEffect(() => {
     scheduleReminders({
       on: !!settingsRef.reminder,
-      time: settingsRef.reminderTime || "19:00",
       day: journey.day,
+      streak: currentStreak,
       doneToday: status.kind !== "ride",
       routeName: route?.name,
       city: route?.city,
       km: route ? `${dist(route.length, settingsRef.units, 1).value} ${settingsRef.units}` : "",
     });
-  }, [settingsRef.reminder, settingsRef.reminderTime, settingsRef.units, journey.day, status.kind, route?.id]);
+  }, [settingsRef.reminder, settingsRef.units, journey.day, status.kind, route?.id, currentStreak, today]);
 
   const ride = useRide({
     bike,
