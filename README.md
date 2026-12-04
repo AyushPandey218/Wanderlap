@@ -25,10 +25,17 @@
   <a href="https://ayushpandey218.github.io/Wanderlap/privacy.html">Privacy</a>
 </p>
 
-<p align="center">
-  <a href="https://ayushpandey218.github.io/Wanderlap/#video"><img src="docs/assets/demo.gif" alt="Wanderlap in 21 seconds: riding through Rome with live 3D navigation, finishing the day and stamping the passport" width="100%"></a>
-  <br><sub>▶ <a href="https://ayushpandey218.github.io/Wanderlap/#video"><b>Watch it with sound</b></a></sub>
-</p>
+<table>
+  <tr>
+    <td width="58%" valign="middle">
+      <a href="https://ayushpandey218.github.io/Wanderlap/#video"><img src="docs/assets/demo.gif" alt="Wanderlap in 21 seconds: riding through Rome with live 3D navigation, finishing the day and stamping the passport" width="100%"></a>
+    </td>
+    <td width="42%" valign="middle">
+      <h2>Your bike stays home.<br>You don't.</h2>
+      <p>🌍 A new real road every day<br>🧭 Live 3D navigation<br>🛂 Passport stamps for every country</p>
+    </td>
+  </tr>
+</table>
 
 ---
 
