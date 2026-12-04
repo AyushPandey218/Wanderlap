@@ -20,7 +20,13 @@ function lerpAngle(a, b, t) {
 }
 
 // Tesla-style follow camera: rider fixed low-centre, map rotates heading-up, tilted.
-export default function RideMap({ route, meters, following, onFollowChange, buildings, padding, landmarks = [], nearAt = null }) {
+// Map resets during the last ride, for Profile → App (helps tell whether a phone struggles).
+export const MAP_RESETS_KEY = "wanderlap-map-resets";
+function noteReset(count, lite) {
+  try { localStorage.setItem(MAP_RESETS_KEY, JSON.stringify({ count, lite, at: Date.now() })); } catch {}
+}
+
+export default function RideMap({ route, meters, following, onFollowChange, buildings, glassEffect = false, padding, landmarks = [], nearAt = null }) {
   const box = useRef(null);
   const map = useRef(null);
   const puck = useRef(null);
@@ -35,6 +41,7 @@ export default function RideMap({ route, meters, following, onFollowChange, buil
   const [liteNote, setLiteNote] = useState(false);
   target.current = meters;
   follow.current = following;
+  useEffect(() => noteReset(0, false), [route.id]);
 
   const glass = useGlassHost();
   const glassRef = useRef(glass);
@@ -42,6 +49,7 @@ export default function RideMap({ route, meters, following, onFollowChange, buil
 
   useEffect(() => {
     let m, raf, cancelled = false;
+    const v0 = { glass: false };
     setReady(false);
     fetch(STYLE_URL)
       .then((res) => res.json())
@@ -57,8 +65,8 @@ export default function RideMap({ route, meters, following, onFollowChange, buil
       bearing: headingAt(route.points, 0),
       maxPitch: 75,
       attributionControl: false,
-      pixelRatio: Math.min(window.devicePixelRatio || 1, 1.5),
-      maxTileCacheSize: 60,
+      pixelRatio: Math.min(window.devicePixelRatio || 1, 1.25),
+      maxTileCacheSize: 50,
       canvasContextAttributes: { antialias: false, preserveDrawingBuffer: false },
       fadeDuration: 0,
     });
@@ -73,7 +81,9 @@ export default function RideMap({ route, meters, following, onFollowChange, buil
     m.on("webglcontextlost", () => {
       document.documentElement.classList.remove("map-glass");
       resets.current++;
-      if (resets.current >= 2 && !lite) { setLite(true); setLiteNote(true); setTimeout(() => setLiteNote(false), 6000); }
+      noteReset(resets.current, true);
+      // First reset already switches to the light map (no 3D buildings, no glass).
+      if (!lite) { setLite(true); setLiteNote(true); setTimeout(() => setLiteNote(false), 6000); }
       lostTimer = setTimeout(() => setGen((g) => g + 1), 1200);
     });
     m.on("webglcontextrestored", () => {
@@ -97,7 +107,9 @@ export default function RideMap({ route, meters, following, onFollowChange, buil
       // Keep the credits collapsed to the (i) button so they never cover the road chip.
       box.current?.querySelector(".maplibregl-ctrl-attrib")?.classList.remove("maplibregl-compact-show");
       // Glass is drawn by the map itself, on top of every map layer.
-      if (glassRef.current && !lite) {
+      // Off by default: an extra full-screen pass every frame, too heavy for many phones.
+      if (glassEffect && glassRef.current && !lite) {
+        v0.glass = true;
         m.addLayer(new MapGlassLayer(glassRef.current));
         document.documentElement.classList.add("map-glass");
       }
@@ -119,16 +131,20 @@ export default function RideMap({ route, meters, following, onFollowChange, buil
         m.setPaintProperty("route-line", "line-gradient", progressGradient(v.meters / route.length));
         v.lastTrail = v.meters;
       }
-      if (follow.current && !m.isMoving()) m.jumpTo({ center: ll(position), bearing: v.bearing, pitch: 62, zoom: 17.2, padding });
-      // Keep the glass in step with panel changes (notices) while the camera is still.
-      // Every frame while the ride screen animates in, then a few times a second.
-      v.mountedAt ??= now;
-      if (now - v.mountedAt < 1200 || !v.lastPaint || now - v.lastPaint > 250) { m.triggerRepaint(); v.lastPaint = now; }
+      // Only move the camera when something changed: a still rider means an idle GPU.
+      const moved = !v.cam || Math.abs(v.cam.m - v.meters) > 0.05 || Math.abs(v.cam.b - v.bearing) > 0.05 || v.cam.f !== follow.current;
+      if (follow.current && moved && !m.isMoving()) m.jumpTo({ center: ll(position), bearing: v.bearing, pitch: 62, zoom: 17.2, padding });
+      if (moved) v.cam = { m: v.meters, b: v.bearing, f: follow.current };
+      // Glass only: keep it in step with panel changes while the camera is still.
+      if (v0.glass) {
+        v.mountedAt ??= now;
+        if (now - v.mountedAt < 1200 || !v.lastPaint || now - v.lastPaint > 250) { m.triggerRepaint(); v.lastPaint = now; }
+      }
     };
     raf = requestAnimationFrame(tick);
     }
     return () => { cancelled = true; cancelAnimationFrame(raf); document.documentElement.classList.remove("map-glass"); m?.remove(); };
-  }, [route.id, gen, lite]);
+  }, [route.id, gen, lite, glassEffect]);
 
   // Landmark pins: small glowing dots with the name, highlighted when the rider is close.
   const pins = useRef([]);

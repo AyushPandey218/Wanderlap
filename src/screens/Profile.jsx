@@ -74,6 +74,7 @@ export default function Profile({ journey, bike, settings, setSetting, onBike, o
   const on = bike.status === "connected";
   const [reminderNote, setReminderNote] = useState("");
   const [checking, setChecking] = useState(false);
+  const mapResets = (() => { try { return JSON.parse(localStorage.getItem("wanderlap-map-resets") || "{}").count || 0; } catch { return 0; } })();
   async function toggleReminder(v) {
     if (!v) return setSetting("reminder", false);
     const p = await reminderPermission();
@@ -130,6 +131,7 @@ export default function Profile({ journey, bike, settings, setSetting, onBike, o
         </label>
         <Toggle label="Keep screen on while riding" value={settings.keepAwake} onChange={(v) => setSetting("keepAwake", v)} />
         <Toggle label="3D buildings on map" value={settings.buildings} onChange={(v) => setSetting("buildings", v)} />
+        <Toggle label="Glass effect on the ride map" value={!!settings.rideGlass} onChange={(v) => setSetting("rideGlass", v)} />
       </Glass>
 
       <p className="section-label">REMINDER</p>
@@ -148,6 +150,7 @@ export default function Profile({ journey, bike, settings, setSetting, onBike, o
       <p className="section-label">APP</p>
       <Glass as="section" className="card list" tint={0.32}>
         <div className="setting version-row"><span>Version</span><span className="muted">{APP_VERSION}</span></div>
+        {mapResets > 0 && <p className="fine setting-note">The map had to restart {mapResets} {mapResets === 1 ? "time" : "times"} on your last ride. If it keeps happening, turn off 3D buildings.</p>}
         <button className="setting link-row" onClick={async () => { setChecking(true); await onCheckUpdates?.(); setChecking(false); }} disabled={checking}>
           <span>{checking ? "Checking…" : "Check for updates"}</span><ChevronRight size={18} aria-hidden="true" />
         </button>

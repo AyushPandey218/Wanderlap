@@ -36,7 +36,15 @@ export function forgetToken() {
 export async function signIn() {
   if (!configured()) throw new Error("Google sign-in isn’t set up in this build.");
   await init();
-  const res = await SocialLogin.login({ provider: "google", options: { scopes: SCOPES, style: "standard" } });
+  // The modern bottom-sheet account picker; the older full dialog only if the sheet can't be shown
+  // (e.g. some phones report "no credentials" before any Google account was used with the app).
+  let res;
+  try {
+    res = await SocialLogin.login({ provider: "google", options: { scopes: SCOPES, style: "bottom", filterByAuthorizedAccounts: false, autoSelectEnabled: false } });
+  } catch (e) {
+    if (/cancel/i.test(String(e?.message || e))) throw e;
+    res = await SocialLogin.login({ provider: "google", options: { scopes: SCOPES, style: "standard" } });
+  }
   const r = res.result;
   if (r.responseType !== "online") throw new Error("Unexpected sign-in response");
   if (!r.accessToken?.token) throw new Error("Google didn’t grant access to Drive. Please allow it to keep your rides in Google Sheets.");

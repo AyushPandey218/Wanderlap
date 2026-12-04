@@ -40,7 +40,7 @@ export default function Ride({ route, landmarks = [], ride, bike, settings, setS
 
   return (
     <div className={`ride ${counting || go ? "counting" : ""}`}>
-      <RideMap route={route} meters={meters} following={following} onFollowChange={setFollowing} buildings={settings.buildings}
+      <RideMap route={route} meters={meters} following={following} onFollowChange={setFollowing} buildings={settings.buildings} glassEffect={!!settings.rideGlass}
         padding={{ top: 230, bottom: 330, left: 0, right: 0 }} landmarks={landmarks} nearAt={near?.at ?? null} />
 
       {near && !counting && (
