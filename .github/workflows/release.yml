@@ -18,7 +18,7 @@ jobs:
   release:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Skip if this version is already released
         env:
           GH_TOKEN: ${{ github.token }}
@@ -33,18 +33,16 @@ jobs:
             echo "v$VERSION is already released; nothing to do."
             echo "SKIP=1" >> "$GITHUB_ENV"
           fi
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         if: env.SKIP != '1'
         with:
           node-version: 22
           cache: npm
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         if: env.SKIP != '1'
         with:
           distribution: temurin
           java-version: 21
-      - uses: android-actions/setup-android@v3
-        if: env.SKIP != '1'
 
 
       - name: Check the release secrets are set
