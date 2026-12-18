@@ -1,8 +1,11 @@
-import { Check, Flame, Lock, Share2, RotateCcw, Landmark, Trophy } from "lucide-react";
+import { Check, Download, Flame, Lock, Share2, RotateCcw, Landmark, Trophy } from "lucide-react";
 import Sheet from "../ui/Sheet.jsx";
 import Stamp from "../ui/Stamp.jsx";
 import { stamps } from "../journey/passport.js";
 import { renderCard, shareCanvas } from "../share/card.js";
+import { downloadGPX } from "../export/gpx.js";
+import { getSamples } from "../account/samples.js";
+import { unpackSamples } from "../account/records.js";
 import { Glass } from "../glass/Glass.jsx";
 import MiniMap from "../map/MiniMap.jsx";
 import { streak, totals } from "../journey/journey.js";
@@ -20,13 +23,31 @@ export default function Complete({ record, journey, today, onDone }) {
   const avg = record.seconds > 0 ? (record.meters / record.seconds) * 3.6 : 0;
   const avgShown = units === "mi" ? avg / 1.609344 : avg;
   const stamp = record.newStamp ? stamps(journey).find((x) => x.country === record.country) : null;
+
+  function loadRideSamples() {
+    if (Array.isArray(record.samples) && record.samples.length > 0) return record.samples;
+    const packed = getSamples(record.id);
+    return packed ? unpackSamples(packed) : [];
+  }
+
   // Share card: rendered on demand; offered automatically on checkpoint days.
   const [card, setCard] = useState(null); // { url, canvas } | "loading"
   const [sharing, setSharing] = useState(false);
   async function openCard() {
     if (!points) return;
     setCard("loading");
-    const canvas = await renderCard({ record, points, check: record.check, totals: t, streak: s, units });
+    const canvas = await renderCard({
+      record,
+      points,
+      check: record.check,
+      totals: t,
+      streak: s,
+      units,
+      weather: record.weather || null,
+      samples: loadRideSamples(),
+      elevation: record.elevation ?? null,
+      maxGrade: record.maxGrade ?? null,
+    });
     setCard({ canvas, url: canvas.toDataURL("image/png") });
   }
   useEffect(() => {
@@ -39,6 +60,10 @@ export default function Complete({ record, journey, today, onDone }) {
     setSharing(true);
     try { await shareCanvas(card.canvas, record.day); } catch {}
     setSharing(false);
+  }
+  function exportGpx() {
+    if (!points) return;
+    downloadGPX({ record, routePoints: points, samples: loadRideSamples() });
   }
   return (
     <div className="complete" data-glass-alpha="">
@@ -57,7 +82,7 @@ export default function Complete({ record, journey, today, onDone }) {
           <div><b>{avgShown.toFixed(1)}</b><span>Avg {units === "mi" ? "mph" : "km/h"}</span></div>
           <div><b>{record.avgCadence ?? "–"}</b><span>Avg rpm</span></div>
           <div><b>{record.avgPower ?? "–"}<small> W</small></b><span>Avg power</span></div>
-          <div><b>{record.energy ?? "–"}</b><span>kcal</span></div>
+          <div><b>{record.avgHeartRate ?? record.energy ?? "–"}</b><span>{record.avgHeartRate != null ? "Avg bpm" : "kcal"}</span></div>
         </div>
       </Glass>
 
@@ -107,6 +132,7 @@ export default function Complete({ record, journey, today, onDone }) {
 
       <div className="complete-actions">
         <button className="primary big" onClick={onDone}>Done</button>
+        <button className="square-button big" aria-label="Export GPX" title="Export GPX" onClick={exportGpx} disabled={!points}><Download size={20} /></button>
         {counted && <button className="square-button big" aria-label="Share ride" onClick={openCard} disabled={!points}><Share2 size={20} /></button>}
       </div>
 
@@ -115,6 +141,7 @@ export default function Complete({ record, journey, today, onDone }) {
           <div className="card-preview">{card === "loading" ? <div className="card-img skeleton" /> : <img className="card-img" src={card.url} alt={`Share card for Day ${record.day}`} />}</div>
           <div className="sheet-actions">
             <button className="primary" onClick={share} disabled={card === "loading" || sharing}><Share2 size={17} aria-hidden="true" /> {sharing ? "Opening…" : "Share"}</button>
+            <button className="secondary" onClick={exportGpx} disabled={!points}><Download size={16} aria-hidden="true" /> Export GPX</button>
             <button className="secondary" onClick={() => setCard(null)}>Not now</button>
           </div>
         </Sheet>
