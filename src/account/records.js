@@ -1,6 +1,6 @@
 // How Wanderlap data looks in the spreadsheet. Pure functions: app data <-> sheet rows.
 //   Rides    — one readable row per ride
-//   RideData — ride ID + every 5 s sample (time, distance, speed, cadence, power) packed in one cell
+//   RideData — ride ID + every 5 s sample (time, distance, speed, cadence, power[, heartRate]) packed in one cell
 //   Journey  — where the journey stands (key / value)
 //   Profile  — name, weight and settings (key / value)
 
@@ -11,7 +11,7 @@ export const RIDE_HEADER = [
   "Avg cadence (rpm)", "Avg power (W)", "Energy (kcal)", "Top speed (km/h)", "Completed", "Route ID",
   "Start lat", "Start lon", "Sights passed", "Recorded at",
 ];
-export const DATA_HEADER = ["Ride ID", "Samples (seconds,metres,km/h×10,rpm,watts; …)"];
+export const DATA_HEADER = ["Ride ID", "Samples (seconds,metres,km/h×10,rpm,watts[,bpm]; …)"];
 export const KV_HEADER = ["Field", "Value"];
 
 const n = (v) => (v === "" || v === null || v === undefined ? null : Number(v));
@@ -55,15 +55,24 @@ export function rowToRide(row) {
   };
 }
 
-// Samples: [{ t, d, s, c, p }] -> "t,d,s,c,p;…" (integers; speed in tenths of km/h).
+// Samples: [{ t, d, s, c, p, h? }] -> "t,d,s,c,p[,h];…" (integers; speed in tenths of km/h).
+// Backward-compatible: omits the 6th column when h is absent so legacy 5-column packs stay identical.
 export function packSamples(samples = []) {
-  return samples.map((x) => [Math.round(x.t), Math.round(x.d), Math.round((x.s || 0) * 10), x.c ?? "", x.p ?? ""].join(",")).join(";");
+  return samples
+    .map((x) => {
+      const base = [Math.round(x.t), Math.round(x.d), Math.round((x.s || 0) * 10), x.c ?? "", x.p ?? ""];
+      if (typeof x.h === "number" && Number.isFinite(x.h) && x.h > 0) base.push(Math.round(x.h));
+      return base.join(",");
+    })
+    .join(";");
 }
 export function unpackSamples(text = "") {
   if (!text) return [];
   return String(text).split(";").map((part) => {
-    const [t, d, s, c, p] = part.split(",");
-    return { t: +t, d: +d, s: +s / 10, c: c === "" ? null : +c, p: p === "" ? null : +p };
+    const [t, d, s, c, p, h] = part.split(",");
+    const out = { t: +t, d: +d, s: +s / 10, c: c === "" ? null : +c, p: p === "" ? null : +p };
+    if (h !== undefined && h !== "") out.h = +h;
+    return out;
   });
 }
 
