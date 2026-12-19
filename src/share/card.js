@@ -1,114 +1,533 @@
-// Renders a 1080×1920 story image of a completed day and shares it.
+// Renders a 1080×1920 V4 "Wanderlap · Ride Invoice" share card and shares it.
 import { Capacitor } from "@capacitor/core";
 import { Filesystem, Directory } from "@capacitor/filesystem";
 import { Share } from "@capacitor/share";
 import { clock } from "../lib/format.js";
 
-const W = 1080, H = 1920;
-const FONT = '"Inter Variable", Inter, system-ui, sans-serif';
+const W = 1080;
+const H = 1920;
+const TICKET_X = 56;
+const TICKET_Y = 72;
+const TICKET_W = W - TICKET_X * 2;
+const TICKET_H = H - TICKET_Y * 2;
+const TEAR_Y = 830;
+const NOTCH_R = 30;
+const IN_PAD = 64;
+
+const FONT = '"Inter Variable", Inter, -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", sans-serif';
+const MONO = 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
+
+const COLORS = {
+  outerBg: "#060709",
+  ticketTop: "#111318",
+  ticketBot: "#0B0D11",
+  border: "rgba(255, 255, 255, 0.11)",
+  divider: "rgba(255, 255, 255, 0.14)",
+  coral: "#FF6B4A",
+  coralGlow: "rgba(255, 107, 74, 0.36)",
+  coralCore: "#FFD8CE",
+  textPrimary: "#F5F7FA",
+  textSecondary: "#9BA4B5",
+  textMuted: "#606A7B",
+  grid: "rgba(255, 255, 255, 0.045)",
+};
+
+/**
+ * Pure helper: formats the 5 core comparable cycling stats for V4 Ride Invoice.
+ */
+export function formatInvoiceStats(record = {}, units = "km") {
+  const isMi = units === "mi";
+  const distVal = ((record.meters || 0) / (isMi ? 1609.344 : 1000)).toFixed(1);
+  const avgKmh = record.seconds > 0 ? (record.meters / record.seconds) * 3.6 : 0;
+  const speedVal = (isMi ? avgKmh / 1.609344 : avgKmh).toFixed(1);
+  const pwrVal = record.avgPower != null && Number.isFinite(record.avgPower) ? `${Math.round(record.avgPower)}` : "–";
+  const hrVal = record.avgHeartRate != null && Number.isFinite(record.avgHeartRate) ? `${Math.round(record.avgHeartRate)}` : "–";
+
+  return [
+    { key: "distance", label: "DISTANCE", value: distVal, unit: isMi ? "MI" : "KM" },
+    { key: "time", label: "TIME", value: clock(record.seconds || 0), unit: "" },
+    { key: "speed", label: "AVG SPEED", value: speedVal, unit: isMi ? "MPH" : "KM/H" },
+    { key: "power", label: "POWER", value: pwrVal, unit: "W" },
+    { key: "hr", label: "HEART RATE", value: hrVal, unit: "BPM" },
+  ];
+}
+
+/**
+ * Pure helper: builds up to 3 clean split rows in km/h (or mph).
+ * Accepts explicit `splits`, or derives 3 equal-distance splits from `samples`.
+ */
+export function formatSplitRows({ record = {}, splits = null, samples = [], units = "km" } = {}) {
+  const isMi = units === "mi";
+  const distUnit = isMi ? "mi" : "km";
+  const speedUnit = isMi ? "mph" : "km/h";
+
+  const fmt = (s, i) => {
+    const dVal = (s.meters || 0) / (isMi ? 1609.344 : 1000);
+    const spdKmh = s.speedKmh != null ? s.speedKmh : s.seconds > 0 ? (s.meters / s.seconds) * 3.6 : 0;
+    const spd = isMi ? spdKmh / 1.609344 : spdKmh;
+    return {
+      index: String(i + 1).padStart(2, "0"),
+      label: String(s.label || `SPLIT ${i + 1}`).toUpperCase(),
+      distanceText: `${dVal.toFixed(1)} ${distUnit}`,
+      timeText: clock(s.seconds || 0),
+      speedText: `${spd.toFixed(1)} ${speedUnit}`,
+    };
+  };
+
+  if (Array.isArray(splits) && splits.length > 0) {
+    return splits.slice(0, 3).map(fmt);
+  }
+
+  if (Array.isArray(samples) && samples.length >= 4) {
+    const totalM = record.meters || samples.at(-1)?.d || 0;
+    const targets = [totalM / 3, (totalM * 2) / 3, totalM];
+    const out = [];
+    let prevD = 0;
+    let prevT = 0;
+    targets.forEach((target, i) => {
+      const hit = samples.find((x) => x.d >= target) || samples.at(-1);
+      const dm = Math.max(0, (hit.d || 0) - prevD);
+      const dt = Math.max(1, (hit.t || 0) - prevT);
+      out.push(fmt({ label: `SEG ${i + 1}`, meters: dm, seconds: dt }, i));
+      prevD = hit.d || 0;
+      prevT = hit.t || 0;
+    });
+    return out;
+  }
+
+  if (record.meters > 0 && record.seconds > 0) {
+    return [fmt({ label: record.city || "FULL ROUTE", meters: record.meters, seconds: record.seconds }, 0)];
+  }
+  return [];
+}
+
+/**
+ * Pure helper: deterministic barcode bar widths from a seed string.
+ */
+export function buildBarcodeBars(seed = "wanderlap.app") {
+  let hash = 2166136261;
+  for (let i = 0; i < seed.length; i++) {
+    hash ^= seed.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  const bars = [];
+  for (let i = 0; i < 58; i++) {
+    hash = Math.imul(hash ^ (i * 31 + 17), 1664525) + 1013904223;
+    const v = Math.abs(hash) % 10;
+    bars.push({ w: v < 3 ? 3 : v < 7 ? 5 : 8, draw: i % 2 === 0 || v > 4 });
+  }
+  return bars;
+}
+
+function ticketSilhouettePath(ctx) {
+  const x = TICKET_X;
+  const y = TICKET_Y;
+  const w = TICKET_W;
+  const h = TICKET_H;
+  const r = 40;
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, TEAR_Y - NOTCH_R);
+  ctx.arc(x + w, TEAR_Y, NOTCH_R, -Math.PI / 2, Math.PI / 2, true);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, TEAR_Y + NOTCH_R);
+  ctx.arc(x, TEAR_Y, NOTCH_R, Math.PI / 2, -Math.PI / 2, true);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}
 
 function routePath(ctx, pts, box) {
+  if (!Array.isArray(pts) || pts.length === 0) return [];
   const lat0 = pts.reduce((s, p) => s + p[0], 0) / pts.length;
   const k = Math.cos((lat0 * Math.PI) / 180);
   const xy = pts.map(([la, ln]) => [ln * k, -la]);
-  const xs = xy.map((p) => p[0]), ys = xy.map((p) => p[1]);
+  const xs = xy.map((p) => p[0]);
+  const ys = xy.map((p) => p[1]);
   const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
   const s = Math.min(box.w / (x1 - x0 || 1e-6), box.h / (y1 - y0 || 1e-6));
-  const ox = box.x + (box.w - (x1 - x0) * s) / 2, oy = box.y + (box.h - (y1 - y0) * s) / 2;
+  const ox = box.x + (box.w - (x1 - x0) * s) / 2;
+  const oy = box.y + (box.h - (y1 - y0) * s) / 2;
   const P = xy.map(([x, y]) => [ox + (x - x0) * s, oy + (y - y0) * s]);
   ctx.beginPath();
   P.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
   return P;
 }
 
-function mark(ctx, x, y, size) {
-  const s = size / 100;
-  const pts = [[16, 30], [32, 70], [50, 42], [68, 70], [84, 30]].map(([a, b]) => [x + a * s, y + b * s]);
-  const line = () => { ctx.beginPath(); pts.forEach(([a, b], i) => (i ? ctx.lineTo(a, b) : ctx.moveTo(a, b))); };
-  ctx.lineCap = "round"; ctx.lineJoin = "round";
-  line(); ctx.strokeStyle = "rgba(90,176,255,0.35)"; ctx.lineWidth = 16 * s; ctx.stroke();
-  line(); ctx.strokeStyle = "#bfe6ff"; ctx.lineWidth = 7 * s; ctx.stroke();
-  ctx.beginPath(); ctx.arc(pts[0][0], pts[0][1], 5.5 * s, 0, 7); ctx.fillStyle = "#070c18"; ctx.fill(); ctx.strokeStyle = "#9fd8ff"; ctx.lineWidth = 3 * s; ctx.stroke();
-  ctx.beginPath(); ctx.arc(pts[4][0], pts[4][1], 6.5 * s, 0, 7); ctx.fillStyle = "#eef8ff"; ctx.fill();
+function formatWeatherPill(record = {}, weather = null) {
+  const city = String(record.city || "CITY").toUpperCase();
+  if (!weather || weather.temp == null) return city;
+  const cond = String(weather.label || "").toUpperCase();
+  return `${city} · ${Math.round(weather.temp)}°C${cond ? ` ${cond}` : ""}`;
 }
 
-export async function renderCard({ record, points, check, totals, streak, units = "km" }) {
+export async function renderCard({
+  record = {},
+  points = [],
+  check = null,
+  totals = null,
+  streak = null,
+  units = "km",
+  weather = null,
+  samples = [],
+  splits = null,
+  elevation = null,
+  maxGrade = null,
+} = {}) {
   await document.fonts?.ready;
   const c = document.createElement("canvas");
-  c.width = W; c.height = H;
+  c.width = W;
+  c.height = H;
   const ctx = c.getContext("2d");
-  // Background: deep navy with a lit corner, like the app.
-  const bg = ctx.createLinearGradient(0, 0, 0, H);
-  bg.addColorStop(0, "#0c1a33"); bg.addColorStop(0.55, "#070b14"); bg.addColorStop(1, "#05070b");
-  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
-  const glow = ctx.createRadialGradient(W * 0.8, 120, 0, W * 0.8, 120, 900);
-  glow.addColorStop(0, "rgba(60,120,220,0.45)"); glow.addColorStop(1, "rgba(60,120,220,0)");
-  ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H);
 
-  // Header: mark + name.
-  mark(ctx, 84, 104, 92);
-  ctx.fillStyle = "#f4f7fb"; ctx.font = `700 46px ${FONT}`; ctx.textBaseline = "middle";
-  ctx.fillText("Wanderlap", 190, 152);
+  // Outer matte obsidian backdrop
+  ctx.fillStyle = COLORS.outerBg;
+  ctx.fillRect(0, 0, W, H);
 
-  // Headline.
-  ctx.textBaseline = "alphabetic";
-  ctx.fillStyle = "#8fc9ff"; ctx.font = `700 34px ${FONT}`;
-  ctx.fillText(`DAY ${record.day} OF 365`.split("").join(String.fromCharCode(8202)), 84, 330);
-  ctx.fillStyle = "#f4f7fb"; ctx.font = `800 108px ${FONT}`;
-  ctx.fillText(check?.title || `Day ${record.day} done`, 80, 450, W - 160);
-  ctx.fillStyle = "#9aa8bd"; ctx.font = `500 40px ${FONT}`;
-  ctx.fillText(check?.sub || "One lap at a time", 84, 515, W - 168);
-
-  // Route art panel.
-  const box = { x: 84, y: 600, w: W - 168, h: 760 };
+  // Ticket surface
   ctx.save();
-  ctx.beginPath(); ctx.roundRect(box.x, box.y, box.w, box.h, 56); ctx.clip();
-  const panel = ctx.createLinearGradient(0, box.y, 0, box.y + box.h);
-  panel.addColorStop(0, "#0f1c34"); panel.addColorStop(1, "#0a1222");
-  ctx.fillStyle = panel; ctx.fillRect(box.x, box.y, box.w, box.h);
-  ctx.strokeStyle = "rgba(255,255,255,0.04)"; ctx.lineWidth = 2;
-  for (let gx = box.x; gx < box.x + box.w; gx += 60) { ctx.beginPath(); ctx.moveTo(gx, box.y); ctx.lineTo(gx, box.y + box.h); ctx.stroke(); }
-  for (let gy = box.y; gy < box.y + box.h; gy += 60) { ctx.beginPath(); ctx.moveTo(box.x, gy); ctx.lineTo(box.x + box.w, gy); ctx.stroke(); }
-  const inner = { x: box.x + 90, y: box.y + 90, w: box.w - 180, h: box.h - 180 };
-  ctx.lineCap = "round"; ctx.lineJoin = "round";
-  routePath(ctx, points, inner); ctx.strokeStyle = "rgba(90,176,255,0.28)"; ctx.lineWidth = 46; ctx.stroke();
-  const P = routePath(ctx, points, inner); ctx.strokeStyle = "#a8dcff"; ctx.lineWidth = 16; ctx.stroke();
-  ctx.beginPath(); ctx.arc(P[0][0], P[0][1], 15, 0, 7); ctx.fillStyle = "#070c18"; ctx.fill(); ctx.strokeStyle = "#9fd8ff"; ctx.lineWidth = 8; ctx.stroke();
-  const end = P.at(-1);
-  const halo = ctx.createRadialGradient(end[0], end[1], 0, end[0], end[1], 70);
-  halo.addColorStop(0, "rgba(159,216,255,0.9)"); halo.addColorStop(1, "rgba(90,176,255,0)");
-  ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(end[0], end[1], 70, 0, 7); ctx.fill();
-  ctx.beginPath(); ctx.arc(end[0], end[1], 18, 0, 7); ctx.fillStyle = "#eef8ff"; ctx.fill();
+  ticketSilhouettePath(ctx);
+  const tGrad = ctx.createLinearGradient(0, TICKET_Y, 0, TICKET_Y + TICKET_H);
+  tGrad.addColorStop(0, COLORS.ticketTop);
+  tGrad.addColorStop(1, COLORS.ticketBot);
+  ctx.fillStyle = tGrad;
+  ctx.fill();
+  ctx.clip();
+
+  const left = TICKET_X + IN_PAD;
+  const right = TICKET_X + TICKET_W - IN_PAD;
+  const contentW = right - left;
+
+  // Top Header: WANDERLAP wordmark + weather pill
+  ctx.textBaseline = "middle";
+  ctx.textAlign = "left";
+  ctx.fillStyle = COLORS.textPrimary;
+  ctx.font = `800 32px ${FONT}`;
+  ctx.fillText("WANDERLAP", left, 154);
+
+  const pillText = formatWeatherPill(record, weather);
+  ctx.font = `600 22px ${MONO}`;
+  const pillW = Math.max(160, ctx.measureText(pillText).width + 44);
+  const pillH = 48;
+  ctx.beginPath();
+  ctx.roundRect(right - pillW, 130, pillW, pillH, 24);
+  ctx.fillStyle = "rgba(255, 255, 255, 0.06)";
+  ctx.fill();
+  ctx.strokeStyle = COLORS.border;
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.fillStyle = COLORS.textSecondary;
+  ctx.textAlign = "center";
+  ctx.fillText(pillText, right - pillW / 2, 155);
+
+  // Dark monochrome street-grid backdrop for route map
+  const mapBox = { x: left, y: 214, w: contentW, h: 496 };
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(mapBox.x, mapBox.y, mapBox.w, mapBox.h, 24);
+  ctx.fillStyle = "#080A0E";
+  ctx.fill();
+  ctx.clip();
+
+  ctx.strokeStyle = COLORS.grid;
+  ctx.lineWidth = 1.5;
+  for (let gx = mapBox.x; gx <= mapBox.x + mapBox.w; gx += 48) {
+    ctx.beginPath();
+    ctx.moveTo(gx, mapBox.y);
+    ctx.lineTo(gx, mapBox.y + mapBox.h);
+    ctx.stroke();
+  }
+  for (let gy = mapBox.y; gy <= mapBox.y + mapBox.h; gy += 48) {
+    ctx.beginPath();
+    ctx.moveTo(mapBox.x, gy);
+    ctx.lineTo(mapBox.x + mapBox.w, gy);
+    ctx.stroke();
+  }
+  // Subtle diagonal arterial street lines for Tokyo-like urban texture
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.03)";
+  ctx.lineWidth = 8;
+  ctx.beginPath();
+  ctx.moveTo(mapBox.x - 40, mapBox.y + 390);
+  ctx.lineTo(mapBox.x + mapBox.w + 40, mapBox.y + 120);
+  ctx.moveTo(mapBox.x + 120, mapBox.y - 20);
+  ctx.lineTo(mapBox.x + 560, mapBox.y + mapBox.h + 20);
+  ctx.stroke();
+
+  // Glowing coral-orange route polyline
+  if (Array.isArray(points) && points.length > 1) {
+    const inner = { x: mapBox.x + 76, y: mapBox.y + 72, w: mapBox.w - 152, h: mapBox.h - 144 };
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+
+    routePath(ctx, points, inner);
+    ctx.strokeStyle = COLORS.coralGlow;
+    ctx.shadowColor = COLORS.coral;
+    ctx.shadowBlur = 34;
+    ctx.lineWidth = 28;
+    ctx.stroke();
+
+    const P = routePath(ctx, points, inner);
+    ctx.shadowBlur = 12;
+    ctx.strokeStyle = COLORS.coral;
+    ctx.lineWidth = 10;
+    ctx.stroke();
+
+    ctx.shadowBlur = 0;
+    routePath(ctx, points, inner);
+    ctx.strokeStyle = COLORS.coralCore;
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    // Start marker
+    ctx.beginPath();
+    ctx.arc(P[0][0], P[0][1], 10, 0, Math.PI * 2);
+    ctx.fillStyle = "#080A0E";
+    ctx.fill();
+    ctx.strokeStyle = COLORS.textPrimary;
+    ctx.lineWidth = 4;
+    ctx.stroke();
+
+    // End marker
+    const end = P.at(-1);
+    ctx.beginPath();
+    ctx.arc(end[0], end[1], 18, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(255, 107, 74, 0.28)";
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(end[0], end[1], 9, 0, Math.PI * 2);
+    ctx.fillStyle = COLORS.coral;
+    ctx.fill();
+    ctx.strokeStyle = "#FFF1EE";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+  }
   ctx.restore();
-  ctx.strokeStyle = "rgba(255,255,255,0.12)"; ctx.lineWidth = 3;
-  ctx.beginPath(); ctx.roundRect(box.x, box.y, box.w, box.h, 56); ctx.stroke();
 
-  // Place + route name.
-  ctx.fillStyle = "#9aa8bd"; ctx.font = `600 36px ${FONT}`;
-  ctx.fillText(`${record.city}, ${record.country}`, 84, 1450, W - 168);
-  ctx.fillStyle = "#f4f7fb"; ctx.font = `700 58px ${FONT}`;
-  ctx.fillText(record.name, 84, 1522, W - 168);
+  ctx.strokeStyle = COLORS.border;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.roundRect(mapBox.x, mapBox.y, mapBox.w, mapBox.h, 24);
+  ctx.stroke();
 
-  // Stats row.
-  const dist = units === "mi" ? record.meters / 1609.344 : record.meters / 1000;
-  const avg = record.seconds > 0 ? (record.meters / record.seconds) * 3.6 : 0;
-  const stats = [
-    [`${dist.toFixed(2)}`, units],
-    [clock(record.seconds), "time"],
-    [(units === "mi" ? avg / 1.609344 : avg).toFixed(1), units === "mi" ? "mph" : "km/h"],
-  ];
-  stats.forEach(([v, k], i) => {
-    const x = 84 + i * 310;
-    ctx.fillStyle = "#f4f7fb"; ctx.font = `700 64px ${FONT}`; ctx.fillText(v, x, 1660);
-    ctx.fillStyle = "#9aa8bd"; ctx.font = `500 32px ${FONT}`; ctx.fillText(k, x, 1708);
+  // Route headline + elevation & max grade line
+  const elev = elevation ?? record.elevation ?? null;
+  const grade = maxGrade ?? record.maxGrade ?? null;
+  ctx.textAlign = "left";
+  ctx.textBaseline = "alphabetic";
+  ctx.fillStyle = COLORS.textPrimary;
+  ctx.font = `700 40px ${FONT}`;
+  ctx.fillText(record.name || `${record.city || "Ride"} Route`, left, 766, contentW - 220);
+
+  if (elev != null || grade != null) {
+    const parts = [];
+    if (elev != null) parts.push(`+${Math.round(elev)}m`);
+    if (grade != null) parts.push(`MAX ${Number(grade).toFixed(1)}%`);
+    ctx.textAlign = "right";
+    ctx.fillStyle = COLORS.coral;
+    ctx.font = `700 22px ${MONO}`;
+    ctx.fillText(parts.join(" · "), right, 762);
+  }
+
+  ctx.textAlign = "left";
+  ctx.fillStyle = COLORS.textMuted;
+  ctx.font = `500 20px ${MONO}`;
+  const subParts = [`${record.city || "GLOBAL"}`];
+  if (record.day != null) subParts.push(`DAY ${record.day}`);
+  if (check?.title) subParts.push(check.title.toUpperCase());
+  ctx.fillText(subParts.join(" · "), left, 798);
+
+  // Dashed tear line
+  ctx.save();
+  ctx.strokeStyle = COLORS.divider;
+  ctx.lineWidth = 2;
+  ctx.setLineDash([12, 10]);
+  ctx.beginPath();
+  ctx.moveTo(TICKET_X + NOTCH_R + 10, TEAR_Y);
+  ctx.lineTo(TICKET_X + TICKET_W - NOTCH_R - 10, TEAR_Y);
+  ctx.stroke();
+  ctx.restore();
+
+  // Invoice label
+  ctx.textAlign = "left";
+  ctx.textBaseline = "top";
+  ctx.fillStyle = COLORS.textMuted;
+  ctx.font = `700 20px ${MONO}`;
+  ctx.fillText("WANDERLAP · RIDE INVOICE", left, 878);
+
+  ctx.textAlign = "right";
+  ctx.fillStyle = COLORS.textMuted;
+  ctx.font = `600 20px ${MONO}`;
+  ctx.fillText(`#${String(record.day ?? 1).padStart(3, "0")}`, right, 878);
+
+  // 5 crisp bold tabular stats (row 1: 3 stats, row 2: 2 stats)
+  const stats = formatInvoiceStats(record, units);
+  const drawStat = (st, x, y, valueSize) => {
+    ctx.textAlign = "left";
+    ctx.textBaseline = "top";
+    ctx.fillStyle = COLORS.textMuted;
+    ctx.font = `600 18px ${MONO}`;
+    ctx.fillText(st.label, x, y);
+
+    ctx.textBaseline = "alphabetic";
+    ctx.fillStyle = COLORS.textPrimary;
+    ctx.font = `800 ${valueSize}px ${FONT}`;
+    ctx.fillText(st.value, x, y + valueSize + 20);
+    if (st.unit) {
+      const vw = ctx.measureText(st.value).width;
+      ctx.fillStyle = st.key === "hr" ? COLORS.coral : COLORS.textSecondary;
+      ctx.font = `700 22px ${MONO}`;
+      ctx.fillText(` ${st.unit}`, x + vw, y + valueSize + 18);
+    }
+  };
+
+  const col3 = contentW / 3;
+  drawStat(stats[0], left, 938, 60);
+  drawStat(stats[1], left + col3, 938, 60);
+  drawStat(stats[2], left + col3 * 2, 938, 60);
+
+  // Subtle horizontal separator between row 1 and row 2
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.08)";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(left, 1054);
+  ctx.lineTo(right, 1054);
+  ctx.stroke();
+
+  drawStat(stats[3], left, 1084, 58);
+  drawStat(stats[4], left + contentW / 2, 1084, 58);
+
+  // Splits section divider
+  ctx.strokeStyle = COLORS.divider;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(left, 1216);
+  ctx.lineTo(right, 1216);
+  ctx.stroke();
+
+  ctx.textAlign = "left";
+  ctx.textBaseline = "top";
+  ctx.fillStyle = COLORS.textMuted;
+  ctx.font = `700 18px ${MONO}`;
+  ctx.fillText("SPLITS", left, 1240);
+
+  // 3 dotted-leader split rows in km/h
+  const splitRows = formatSplitRows({ record, splits, samples, units });
+  splitRows.forEach((row, idx) => {
+    const ry = 1298 + idx * 62;
+    ctx.textBaseline = "alphabetic";
+    ctx.textAlign = "left";
+    ctx.fillStyle = COLORS.coral;
+    ctx.font = `700 20px ${MONO}`;
+    const idxLabel = `${row.index}  `;
+    ctx.fillText(idxLabel, left, ry);
+    const idxW = ctx.measureText(idxLabel).width;
+
+    ctx.fillStyle = COLORS.textPrimary;
+    ctx.font = `600 22px ${MONO}`;
+    ctx.fillText(row.label, left + idxW, ry);
+    const nameW = ctx.measureText(row.label).width;
+
+    const rightText = `${row.distanceText}  ${row.timeText}  ${row.speedText}`;
+    ctx.textAlign = "right";
+    ctx.fillStyle = COLORS.textSecondary;
+    ctx.font = `600 21px ${MONO}`;
+    ctx.fillText(rightText, right, ry);
+    const rightW = ctx.measureText(rightText).width;
+
+    // Dotted leader
+    const dotStart = left + idxW + nameW + 16;
+    const dotEnd = right - rightW - 16;
+    if (dotEnd > dotStart + 12) {
+      ctx.save();
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.16)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([2, 8]);
+      ctx.beginPath();
+      ctx.moveTo(dotStart, ry - 6);
+      ctx.lineTo(dotEnd, ry - 6);
+      ctx.stroke();
+      ctx.restore();
+    }
   });
 
-  // Footer: journey totals + tagline.
-  const total = units === "mi" ? totals.meters / 1609.344 : totals.meters / 1000;
-  ctx.fillStyle = "#cfe0f3"; ctx.font = `600 34px ${FONT}`;
-  ctx.fillText(`${total.toFixed(1)} ${units} · ${totals.countries} ${totals.countries === 1 ? "country" : "countries"} · ${streak}-day streak`, 84, 1800, W - 168);
-  ctx.fillStyle = "#8fc9ff"; ctx.font = `700 26px ${FONT}`;
-  ctx.fillText("ONE LAP AT A TIME".split("").join(String.fromCharCode(8202)), 84, 1856);
+  // Total row
+  const totY = 1492;
+  ctx.strokeStyle = COLORS.textPrimary;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(left, totY);
+  ctx.lineTo(right, totY);
+  ctx.stroke();
+
+  const totalDist = `${((record.meters || 0) / (units === "mi" ? 1609.344 : 1000)).toFixed(1)} ${units === "mi" ? "MI" : "KM"}`;
+  const totalTime = clock(record.seconds || 0);
+  const totalElev = elev != null ? `  +${Math.round(elev)}m` : "";
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = COLORS.textMuted;
+  ctx.font = `700 20px ${MONO}`;
+  ctx.fillText("TOTAL", left, totY + 46);
+
+  ctx.fillStyle = COLORS.textPrimary;
+  ctx.font = `800 30px ${MONO}`;
+  ctx.fillText(`${totalDist}  ${totalTime}${totalElev}`, left + 108, totY + 46);
+
+  // Subtle coral tag stamp: PAID · 領収済
+  ctx.save();
+  ctx.translate(right - 122, totY + 46);
+  ctx.rotate((-8 * Math.PI) / 180);
+  ctx.strokeStyle = COLORS.coral;
+  ctx.fillStyle = "rgba(255, 107, 74, 0.11)";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.roundRect(-114, -30, 228, 60, 10);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = COLORS.coral;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.font = `800 22px ${FONT}`;
+  ctx.fillText("PAID · 領収済", 0, 1);
+  ctx.restore();
+
+  // Bottom barcode + wanderlap.app
+  const bars = buildBarcodeBars(`${record.id || "wl"}-${record.routeId || "ride"}`);
+  const bcW = bars.reduce((sum, b) => sum + b.w + 3, 0);
+  let bx = (W - bcW) / 2;
+  const by = 1628;
+  const bh = 96;
+  ctx.fillStyle = "rgba(245, 247, 250, 0.86)";
+  for (const bar of bars) {
+    if (bar.draw) ctx.fillRect(bx, by, bar.w, bh);
+    bx += bar.w + 3;
+  }
+
+  ctx.textAlign = "center";
+  ctx.textBaseline = "top";
+  ctx.fillStyle = COLORS.textSecondary;
+  ctx.font = `600 26px ${MONO}`;
+  ctx.fillText("wanderlap.app", W / 2, by + bh + 22);
+
+  if (totals && streak != null) {
+    ctx.fillStyle = COLORS.textMuted;
+    ctx.font = `500 18px ${MONO}`;
+    const jDist = ((totals.meters || 0) / (units === "mi" ? 1609.344 : 1000)).toFixed(1);
+    ctx.fillText(`${jDist} ${units.toUpperCase()} · ${totals.countries ?? 1} COUNTRIES · ${streak}D STREAK`, W / 2, by + bh + 62);
+  }
+
+  ctx.restore();
+
+  // Outer ticket border stroke (including notches)
+  ticketSilhouettePath(ctx);
+  ctx.strokeStyle = COLORS.border;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
   return c;
 }
 
@@ -124,5 +543,7 @@ export async function shareCanvas(canvas, day) {
   const file = new File([blob], name, { type: "image/png" });
   if (navigator.canShare?.({ files: [file] })) return navigator.share({ files: [file], title: `Wanderlap · Day ${day}` });
   const a = document.createElement("a");
-  a.href = dataUrl; a.download = name; a.click();
+  a.href = dataUrl;
+  a.download = name;
+  a.click();
 }

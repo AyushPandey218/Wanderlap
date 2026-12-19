@@ -7,6 +7,37 @@ import { advanceRide, baseline, emptyRide } from "./ride.js";
 const STALE_MS = 4000;
 const fresh = (bike) => bike.status === "connected" && bike.data.receivedAt && Date.now() - bike.data.receivedAt < STALE_MS;
 
+export function hasHeartRate(data, now = Date.now()) {
+  return Number.isFinite(data.heartRate) && data.heartRate > 0 &&
+    (data.heartRateAt == null ? data.receivedAt == null : now - data.heartRateAt < STALE_MS);
+}
+
+export function buildSample(ride, data = {}, isFresh = true) {
+  const sample = {
+    t: ride.seconds,
+    d: ride.meters,
+    s: isFresh ? data.speed || 0 : 0,
+    c: data.cadence !== undefined && data.cadence !== null ? Math.round(data.cadence) : null,
+    p: data.power !== undefined && data.power !== null ? Math.max(0, Math.round(data.power)) : null,
+  };
+  if (isFresh && hasHeartRate(data)) {
+    sample.h = Math.round(data.heartRate);
+  }
+  return sample;
+}
+
+export function computeAvgHeartRate(samples = []) {
+  let sum = 0;
+  let count = 0;
+  for (const x of samples) {
+    if (typeof x?.h === "number" && Number.isFinite(x.h) && x.h > 0) {
+      sum += x.h;
+      count++;
+    }
+  }
+  return count ? Math.round(sum / count) : null;
+}
+
 async function awake(on) {
   try {
     if (Capacitor.isNativePlatform()) await (on ? KeepAwake.keepAwake() : KeepAwake.allowSleep());
@@ -23,8 +54,8 @@ export function useRide({ bike, route, settings, onFinish, onCancel }) {
   const [count, setCount] = useState(0);
   const [ride, setRide] = useState(emptyRide);
   const [notice, setNotice] = useState("");
-  const stats = useRef({ cadence: 0, power: 0, energy: null, samples: 0 });
-  const trace = useRef([]); // one sample every 5 s: { t, d, s, c, p }
+  const stats = useRef({ cadence: 0, power: 0, heartRate: 0, heartRateSamples: 0, energy: null, samples: 0 });
+  const trace = useRef([]); // one sample every 5 s: { t, d, s, c, p, h? }
   const r = useRef({});
   Object.assign(r.current, { phase, ride, bike, route, settings, onFinish, onCancel });
 
@@ -42,12 +73,16 @@ export function useRide({ bike, route, settings, onFinish, onCancel }) {
         return;
       }
       const data = c.bike.data;
+      const s = stats.current;
       if (data.cadence !== undefined) {
-        const s = stats.current;
         s.samples++;
         s.cadence += data.cadence;
         s.power += Math.max(0, data.power || 0);
         if (Number.isFinite(data.energy)) s.energy = data.energy;
+      }
+      if (hasHeartRate(data, now)) {
+        s.heartRate += data.heartRate;
+        s.heartRateSamples++;
       }
       setRide((prev) => advanceRide(prev, data, dt, now));
     }, 250);
@@ -99,13 +134,12 @@ export function useRide({ bike, route, settings, onFinish, onCancel }) {
     if (phase !== "riding") return;
     const t = trace.current, last = t.at(-1);
     if (last && ride.seconds - last.t < 5) return;
-    const d = bike.data;
-    t.push({ t: ride.seconds, d: ride.meters, s: fresh(bike) ? d.speed || 0 : 0, c: d.cadence !== undefined ? Math.round(d.cadence) : null, p: d.power !== undefined ? Math.max(0, Math.round(d.power)) : null });
+    t.push(buildSample(ride, bike.data, fresh(bike)));
   }, [ride.seconds, phase]);
 
   function start() {
     if (!fresh(bike)) return false;
-    stats.current = { cadence: 0, power: 0, energy: null, samples: 0 };
+    stats.current = { cadence: 0, power: 0, heartRate: 0, heartRateSamples: 0, energy: null, samples: 0 };
     trace.current = [];
     setRide(emptyRide());
     setNotice("");
@@ -139,6 +173,8 @@ export function useRide({ bike, route, settings, onFinish, onCancel }) {
     if (c.phase === "countdown") return cancel();
     const s = stats.current;
     const meters = Math.min(c.ride.meters, c.route.length);
+    const samples = [...trace.current, buildSample({ ...c.ride, meters }, c.bike.data, fresh(c.bike))];
+    const avgHeartRate = s.heartRateSamples ? Math.round(s.heartRate / s.heartRateSamples) : computeAvgHeartRate(samples);
     const record = {
       id: crypto.randomUUID(),
       routeId: c.route.id,
@@ -152,9 +188,10 @@ export function useRide({ bike, route, settings, onFinish, onCancel }) {
       peakSpeed: c.ride.peakSpeed,
       avgCadence: s.samples ? Math.round(s.cadence / s.samples) : null,
       avgPower: s.samples ? Math.round(s.power / s.samples) : null,
+      avgHeartRate,
       energy: s.energy,
       completed,
-      samples: [...trace.current, { ...(trace.current.at(-1) || { s: 0, c: null, p: null }), t: c.ride.seconds, d: meters }],
+      samples,
     };
     r.current.phase = "idle";
     setPhase("idle");

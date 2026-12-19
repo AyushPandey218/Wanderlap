@@ -246,7 +246,7 @@ export default function App() {
       <RideDetail ride={detail} units={settings.units} onBack={() => { setEnterDir("back"); setView(detailFrom); }} />
     </main>
   );
-  else if (view === "complete" && last) screen = <Complete record={last} journey={journey} today={today} onDone={() => { setLeaving(null); setEnterDir("up"); setView("tabs"); setTab("today"); }} />;
+  else if (view === "complete" && last) screen = <Complete onMessage={setToast} record={last} journey={journey} today={today} onDone={() => { setLeaving(null); setEnterDir("up"); setView("tabs"); setTab("today"); }} />;
   else {
     const tabs = {
       today: <Today journey={journey} status={status} route={route} routeError={routeError} bike={bike} today={today} landmarks={landmarks} onStart={startRide} onBike={() => setSheet("connect")} onProfile={() => changeTab("profile")} />,
