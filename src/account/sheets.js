@@ -60,7 +60,7 @@ export function client(token, fetchImpl = (...a) => fetch(...a)) {
     },
     // Everything except the bulky RideData tab.
     async readAll(id) {
-      const ranges = ["Rides!A2:S", "Journey!A2:B", "Profile!A2:B"];
+      const ranges = ["Rides!A2:T", "Journey!A2:B", "Profile!A2:B"];
       const j = await call(`${SHEETS}/${id}/values:batchGet?${ranges.map((r) => `ranges=${range(r)}`).join("&")}&valueRenderOption=UNFORMATTED_VALUE`);
       const [rides, journey, profile] = j.valueRanges.map((v) => v.values || []);
       return { rides, journey, profile };

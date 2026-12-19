@@ -13,6 +13,7 @@ import ee.forgr.capacitor.social.login.SocialLoginPlugin;
 public class MainActivity extends BridgeActivity implements ModifiedMainActivityForSocialLoginPlugin {
     @Override
     public void onCreate(Bundle savedInstanceState) {
+        registerPlugin(GpxFilePlugin.class);
         registerPlugin(AppUpdaterPlugin.class); // in-app updates from GitHub releases
         registerPlugin(NativeRideMapPlugin.class); // native ride map (MapLibre Native)
         super.onCreate(savedInstanceState);

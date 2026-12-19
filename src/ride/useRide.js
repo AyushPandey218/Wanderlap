@@ -7,6 +7,11 @@ import { advanceRide, baseline, emptyRide } from "./ride.js";
 const STALE_MS = 4000;
 const fresh = (bike) => bike.status === "connected" && bike.data.receivedAt && Date.now() - bike.data.receivedAt < STALE_MS;
 
+export function hasHeartRate(data, now = Date.now()) {
+  return Number.isFinite(data.heartRate) && data.heartRate > 0 &&
+    (data.heartRateAt == null ? data.receivedAt == null : now - data.heartRateAt < STALE_MS);
+}
+
 export function buildSample(ride, data = {}, isFresh = true) {
   const sample = {
     t: ride.seconds,
@@ -15,7 +20,7 @@ export function buildSample(ride, data = {}, isFresh = true) {
     c: data.cadence !== undefined && data.cadence !== null ? Math.round(data.cadence) : null,
     p: data.power !== undefined && data.power !== null ? Math.max(0, Math.round(data.power)) : null,
   };
-  if (typeof data.heartRate === "number" && Number.isFinite(data.heartRate) && data.heartRate > 0) {
+  if (isFresh && hasHeartRate(data)) {
     sample.h = Math.round(data.heartRate);
   }
   return sample;
@@ -75,7 +80,7 @@ export function useRide({ bike, route, settings, onFinish, onCancel }) {
         s.power += Math.max(0, data.power || 0);
         if (Number.isFinite(data.energy)) s.energy = data.energy;
       }
-      if (typeof data.heartRate === "number" && Number.isFinite(data.heartRate) && data.heartRate > 0) {
+      if (hasHeartRate(data, now)) {
         s.heartRate += data.heartRate;
         s.heartRateSamples++;
       }
@@ -168,7 +173,7 @@ export function useRide({ bike, route, settings, onFinish, onCancel }) {
     if (c.phase === "countdown") return cancel();
     const s = stats.current;
     const meters = Math.min(c.ride.meters, c.route.length);
-    const samples = [...trace.current, { ...(trace.current.at(-1) || { s: 0, c: null, p: null }), t: c.ride.seconds, d: meters }];
+    const samples = [...trace.current, buildSample({ ...c.ride, meters }, c.bike.data, fresh(c.bike))];
     const avgHeartRate = s.heartRateSamples ? Math.round(s.heartRate / s.heartRateSamples) : computeAvgHeartRate(samples);
     const record = {
       id: crypto.randomUUID(),

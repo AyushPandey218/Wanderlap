@@ -86,9 +86,9 @@ test("buildSample and computeAvgHeartRate capture optional FTMS heartRate cleanl
 
   const s3 = buildSample({ seconds: 15, meters: 90 }, { speed: 22.0, heartRate: 146 }, false);
   assert.equal(s3.s, 0);
-  assert.equal(s3.h, 146);
+  assert.equal(s3.h, undefined); // stale packets must not contribute to the average
 
-  assert.equal(computeAvgHeartRate([s1, s2, s3]), 144);
+  assert.equal(computeAvgHeartRate([s1, s2, s3]), 142);
   assert.equal(computeAvgHeartRate([s2]), null);
 });
 

@@ -6,7 +6,10 @@
  * cumulative distance d, and heart rate / cadence go into Garmin's TrackPointExtension.
  */
 
+import { Capacitor, registerPlugin } from "@capacitor/core";
 import { routePosition } from "../ride/ride.js";
+
+const GpxFile = registerPlugin("GpxFile");
 
 function escapeXml(value = "") {
   return String(value)
@@ -41,7 +44,8 @@ export function interpolatePoint(points, meters) {
  * @returns {string}
  */
 export function buildGPX({ record = {}, routePoints = [], samples = [] } = {}) {
-  const startMs = Date.parse(record.date) || Date.now();
+  const end = Date.parse(record.date);
+  const startMs = (Number.isFinite(end) ? end : Date.now()) - Math.round((record.seconds || 0) * 1000);
   const trackName =
     [record.city, record.name].filter(Boolean).join(" · ") ||
     `Wanderlap Day ${record.day || 1}`;
@@ -115,9 +119,9 @@ ${trkpts}
 }
 
 /**
- * Triggers a browser download of the .gpx file.
+ * Save through Android's document picker or the browser download manager.
  */
-export function downloadGPX({ record = {}, routePoints = [], samples = [], filename } = {}) {
+export async function downloadGPX({ record = {}, routePoints = [], samples = [], filename } = {}) {
   const xml = buildGPX({ record, routePoints, samples });
   const slugCity = String(record.city || "ride")
     .toLowerCase()
@@ -125,6 +129,10 @@ export function downloadGPX({ record = {}, routePoints = [], samples = [], filen
     .replace(/^-|-$/g, "");
   const name = filename || `wanderlap-day-${record.day ?? 1}-${slugCity || "ride"}.gpx`;
 
+  if (Capacitor.getPlatform() === "android") {
+    const result = await GpxFile.save({filename: name, xml});
+    return {cancelled: !!result.cancelled, saved: !result.cancelled};
+  }
   if (typeof document !== "undefined" && typeof Blob !== "undefined") {
     const blob = new Blob([xml], { type: "application/gpx+xml;charset=utf-8" });
     const url = URL.createObjectURL(blob);

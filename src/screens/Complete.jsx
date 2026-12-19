@@ -13,10 +13,10 @@ import { getRoute } from "../journey/routes.js";
 import { clock, dist } from "../lib/format.js";
 import { useEffect, useState } from "react";
 
-export default function Complete({ record, journey, today, onDone }) {
+export default function Complete({ record, journey, today, onDone, onMessage }) {
   const units = journey.settings.units;
   const [points, setPoints] = useState(null);
-  useEffect(() => { getRoute(record.routeId).then((r) => setPoints(r.points)).catch(() => {}); }, [record.routeId]);
+  useEffect(() => { getRoute(record.routeId).then((r) => setPoints(r.points)).catch(() => onMessage("Route unavailable. Reopen the ride to retry.")); }, [record.routeId]);
   const counted = record.completed;
   const t = totals(journey);
   const s = streak(journey, today);
@@ -36,19 +36,21 @@ export default function Complete({ record, journey, today, onDone }) {
   async function openCard() {
     if (!points) return;
     setCard("loading");
-    const canvas = await renderCard({
-      record,
-      points,
-      check: record.check,
-      totals: t,
-      streak: s,
-      units,
-      weather: record.weather || null,
-      samples: loadRideSamples(),
-      elevation: record.elevation ?? null,
-      maxGrade: record.maxGrade ?? null,
-    });
-    setCard({ canvas, url: canvas.toDataURL("image/png") });
+    try {
+      const canvas = await renderCard({
+        record,
+        points,
+        check: record.check,
+        totals: t,
+        streak: s,
+        units,
+        weather: record.weather || null,
+        samples: loadRideSamples(),
+        elevation: record.elevation ?? null,
+        maxGrade: record.maxGrade ?? null,
+      });
+      setCard({ canvas, url: canvas.toDataURL("image/png") });
+    } catch { setCard(null); onMessage("Could not create the card. Try again."); }
   }
   useEffect(() => {
     if (!record.check || !points) return;
@@ -58,12 +60,18 @@ export default function Complete({ record, journey, today, onDone }) {
   async function share() {
     if (!card?.canvas) return;
     setSharing(true);
-    try { await shareCanvas(card.canvas, record.day); } catch {}
+    try { await shareCanvas(card.canvas, record.day); } catch { onMessage("Sharing cancelled or unavailable."); }
     setSharing(false);
   }
-  function exportGpx() {
-    if (!points) return;
-    downloadGPX({ record, routePoints: points, samples: loadRideSamples() });
+  const [saving, setSaving] = useState(false);
+  async function exportGpx() {
+    if (!points || saving) return;
+    setSaving(true);
+    try {
+      const result = await downloadGPX({ record, routePoints: points, samples: loadRideSamples() });
+      onMessage(result.cancelled ? "Save cancelled." : result.saved ? "GPX saved." : "GPX download started.");
+    } catch { onMessage("GPX save failed. Try another folder."); }
+    finally { setSaving(false); }
   }
   return (
     <div className="complete" data-glass-alpha="">
@@ -132,7 +140,7 @@ export default function Complete({ record, journey, today, onDone }) {
 
       <div className="complete-actions">
         <button className="primary big" onClick={onDone}>Done</button>
-        <button className="square-button big" aria-label="Export GPX" title="Export GPX" onClick={exportGpx} disabled={!points}><Download size={20} /></button>
+        <button className="square-button big" aria-label="Export GPX" title="Export GPX" onClick={exportGpx} disabled={!points || saving}><Download size={20} /></button>
         {counted && <button className="square-button big" aria-label="Share ride" onClick={openCard} disabled={!points}><Share2 size={20} /></button>}
       </div>
 
@@ -141,7 +149,7 @@ export default function Complete({ record, journey, today, onDone }) {
           <div className="card-preview">{card === "loading" ? <div className="card-img skeleton" /> : <img className="card-img" src={card.url} alt={`Share card for Day ${record.day}`} />}</div>
           <div className="sheet-actions">
             <button className="primary" onClick={share} disabled={card === "loading" || sharing}><Share2 size={17} aria-hidden="true" /> {sharing ? "Opening…" : "Share"}</button>
-            <button className="secondary" onClick={exportGpx} disabled={!points}><Download size={16} aria-hidden="true" /> Export GPX</button>
+            <button className="secondary" onClick={exportGpx} disabled={!points || saving}><Download size={16} aria-hidden="true" /> Export GPX</button>
             <button className="secondary" onClick={() => setCard(null)}>Not now</button>
           </div>
         </Sheet>

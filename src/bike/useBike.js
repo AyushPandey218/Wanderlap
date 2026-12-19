@@ -29,6 +29,7 @@ export function useBike() {
       setData((previous) => ({
         ...previous,
         ...parsed,
+        ...(parsed.heartRate !== undefined ? { heartRateAt: now } : {}),
         receivedAt: now,
         ...(parsed.speed !== undefined ? { speedAt: now } : {}),
       }));
