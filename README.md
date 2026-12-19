@@ -165,9 +165,16 @@ One-time setup (signing secrets, release key): [`docs/RELEASING.md`](docs/RELEAS
 `npm run routes` regenerates the route pools (about one request per second to the public FOSSGIS router; only needed when changing cities or stage distances). See [`docs/ROUTES.md`](docs/ROUTES.md).
 </details>
 
-## 🙏 Credits
+## Contributors
 
-Thanks to [@moose-lab](https://github.com/moose-lab) for GPX export, heart-rate recording and the Ride Invoice design in [PR #1](https://github.com/AyushPandey218/Wanderlap/pull/1).
+<p align="center">
+  <a href="https://github.com/moose-lab">
+    <img src="https://github.com/moose-lab.png?size=160" width="80" height="80" alt="moose-lab"><br>
+    <strong>moose-lab</strong>
+  </a>
+</p>
+
+## 🙏 Credits
 
 The Bluetooth bike connection and ride tracking come from my earlier project, **PedalSync**.
 Map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors · tiles by [OpenFreeMap](https://openfreemap.org) · routing by [FOSSGIS](https://fossgis.de) · weather by [Open-Meteo](https://open-meteo.com) · landmarks from [Wikipedia](https://www.wikipedia.org). Full list in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
