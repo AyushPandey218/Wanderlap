@@ -65,7 +65,7 @@
   <tr>
     <td valign="top">
       <h3>🛂 Passport stamps & share cards</h3>
-      An ink stamp for every new country, and a story-sized share card on milestone days.
+      Collect a stamp for each new country and share a Ride Invoice with your route, stats and splits.
     </td>
     <td valign="top">
       <h3>☁️ Your data, your Drive</h3>
@@ -118,6 +118,14 @@ Needs Android 7.0+ and an indoor bike that speaks the standard **FTMS** Bluetoot
 
 ## 💾 Your data
 
+### Ride exports and heart rate
+
+From the ride summary, tap the download icon or choose **Share → Export GPX**. Choose a folder in Android's file picker. The GPX 1.1 file follows the virtual route and includes timestamps and available sensor readings. Other apps may calculate a slightly different distance or display fewer metrics.
+
+If your FTMS bike transmits heart rate, Wanderlap records it with your ride samples and shows average BPM on the summary. Review the file and card before sharing them.
+
+### Backup and restore
+
 Signed in, your journey is a spreadsheet in your own Google Drive with four tabs: **Rides** (one readable row per ride), **RideData** (5-second samples), **Journey** and **Profile**. The phone keeps an offline copy and syncs when it's online. Wanderlap can only see that one spreadsheet — nothing else in your Drive. Not signed in, everything stays on the phone; **Profile → Export ride history** saves a JSON copy any time.
 
 ## 👩‍💻 Develop
@@ -158,6 +166,8 @@ One-time setup (signing secrets, release key): [`docs/RELEASING.md`](docs/RELEAS
 </details>
 
 ## 🙏 Credits
+
+Thanks to [@moose-lab](https://github.com/moose-lab) for GPX export, heart-rate recording and the Ride Invoice design in [PR #1](https://github.com/AyushPandey218/Wanderlap/pull/1).
 
 The Bluetooth bike connection and ride tracking come from my earlier project, **PedalSync**.
 Map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors · tiles by [OpenFreeMap](https://openfreemap.org) · routing by [FOSSGIS](https://fossgis.de) · weather by [Open-Meteo](https://open-meteo.com) · landmarks from [Wikipedia](https://www.wikipedia.org). Full list in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).

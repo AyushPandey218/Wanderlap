@@ -2,6 +2,14 @@
 
 Each version's section becomes the notes of its GitHub release and is shown in the app's update sheet.
 
+## 0.6.0
+
+- **Export a ride.** On the ride summary, tap the download icon or choose Export GPX under Share. Android lets you choose where to save the file. The track follows your virtual route.
+- **Record heart rate.** If your bike sends heart rate over Bluetooth, the summary shows your average BPM and the GPX includes available readings. Older rides still open normally.
+- **Share your Ride Invoice.** The new card shows your route, key stats and up to three splits.
+
+Thanks to @moose-lab for contributing these features in #1, integrated with Android fixes in #2.
+
 ## 0.5.1
 
 - **Smarter reminders.** A morning nudge with today's route, and an evening reminder when your streak is about to end at midnight. Both skip days you've already ridden. No more time picker.
