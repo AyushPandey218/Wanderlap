@@ -165,14 +165,15 @@ One-time setup (signing secrets, release key): [`docs/RELEASING.md`](docs/RELEAS
 `npm run routes` regenerates the route pools (about one request per second to the public FOSSGIS router; only needed when changing cities or stage distances). See [`docs/ROUTES.md`](docs/ROUTES.md).
 </details>
 
-## Contributors
+### Contributors
 
-<p align="center">
-  <a href="https://github.com/moose-lab">
-    <img src="https://github.com/moose-lab.png?size=160" width="80" height="80" alt="moose-lab"><br>
-    <strong>moose-lab</strong>
-  </a>
+<!-- contributors:start -->
+<p align="left">
+  <a href="https://github.com/AyushPandey218"><img src="https://github.com/AyushPandey218.png?size=80" width="36" height="36" align="middle" alt=""> Ayush Pandey</a>
+  &nbsp;&nbsp;·&nbsp;&nbsp;
+  <a href="https://github.com/moose-lab"><img src="https://github.com/moose-lab.png?size=80" width="36" height="36" align="middle" alt=""> moose-lab</a>
 </p>
+<!-- contributors:end -->
 
 ## 🙏 Credits
 
