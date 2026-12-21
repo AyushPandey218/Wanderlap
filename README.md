@@ -169,9 +169,9 @@ One-time setup (signing secrets, release key): [`docs/RELEASING.md`](docs/RELEAS
 
 <!-- contributors:start -->
 <p align="left">
-  <a href="https://github.com/AyushPandey218"><img src="https://github.com/AyushPandey218.png?size=80" width="36" height="36" align="middle" alt=""> Ayush Pandey</a>
-  &nbsp;&nbsp;·&nbsp;&nbsp;
   <a href="https://github.com/moose-lab"><img src="https://github.com/moose-lab.png?size=80" width="36" height="36" align="middle" alt=""> moose-lab</a>
+  &nbsp;&nbsp;·&nbsp;&nbsp;
+  <a href="https://github.com/AyushPandey218"><img src="https://github.com/AyushPandey218.png?size=80" width="36" height="36" align="middle" alt=""> Ayush Pandey</a>
 </p>
 <!-- contributors:end -->
 
