@@ -39,6 +39,19 @@
 
 ---
 
+## 🎬 90-Second Demo Day Script
+
+No bike required on stage — show why Wanderlap turns boring indoor cardio into a **pedal-powered midnight road movie**:
+
+1. **00–30s · Zero-Install Web Demo & Rain Ambience**  
+   Open the Web app, toggle **Demo Mode** (`src/bike/demoBike.js`) on a **Tokyo midnight rain** route, and turn on the zero-copyright **Web Audio weather soundscape** (`src/audio/ambience.js`) — full-bleed dark 3D streets, zero Bluetooth setup.
+2. **30–60s · Cinema Ride HUD & Micro-Story Beats**  
+   Tap the **Film** button to enter **Cinema Story HUD** (`src/components/StoryHUD.jsx`). Raw watts and countdowns disappear behind floating chapter dots (`2/4 stories`) and landmark micro-stories (`src/story/storyBeats.js`) from Yoyogi Park to Shibuya Crossing — tap *Peek stats* only if you want numbers.
+3. **60–90s · Ride Invoice, Sticker & Strava GPX**  
+   Finish the ride to flip into the **V4 Ride Invoice** (`PAID · 領収済`, 5 core stats + 3 `km/h` splits), switch to the **1080×1920 transparent PNG sticker** (`renderSticker`) for IG Story / Xiaohongshu photo overlays, and click **Export GPX** (`src/export/gpx.js`) for Strava / Garmin / Keep import.
+
+---
+
 ## ✨ Highlights
 
 <table>
