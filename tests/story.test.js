@@ -37,7 +37,7 @@ test("story: chapters without a sight only say what the route data says", () => 
   const [opening, path, street, finale] = storyBeats(route, []);
   assert.equal(opening.text, "4.0 km through Kyoto, Japan. It begins on First Street.");
   assert.equal(path.title, "Cycle path");
-  assert.match(path.text, /Turn right onto Third Street comes next/);
+  assert.match(path.text, /Next: turn right onto Third Street\.$/);
   assert.equal(street.title, "Third Street");
   assert.match(finale.text, /^Third Street leads to the finish of River Loop/);
   assert.match(storyBeats(route, [], "mi")[0].text, /^2\.5 mi/);

@@ -26,7 +26,7 @@ function roadBeat(route, i, from, to, units) {
     return { kind: "Finale", title: "The last stretch", text: `${on ? `${on} leads` : "The road leads"} to the finish of ${route.name}.` };
   }
   const { next } = street || {};
-  const then = !next ? "" : next.type === "arrive" ? " The finish comes next." : ` ${instruction(next)}${next.name ? ` onto ${next.name}` : ""} comes next.`;
+  const then = !next ? "" : next.type === "arrive" ? " Next: the finish." : ` Next: ${instruction(next).toLowerCase()}${next.name ? ` onto ${next.name}` : ""}.`;
   return { kind: "On the road", title: on || "Cycle path", text: `${short(street?.length || to - from, units)} ${on ? "along this street" : "on a path without a name"}.${then}` };
 }
 

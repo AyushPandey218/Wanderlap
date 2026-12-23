@@ -274,7 +274,7 @@ export class StreetScene {
     const { path, camera, state } = this, m = this.tracker.position, t = this.uniforms.uTime.value;
     const film = (this.film = (this.film ?? 0) + ((state.cinema ? 1 : 0) - (this.film ?? 0)) * Math.min(1, ease * 0.4));
     // Cinema: lower, further back and slowly drifting from side to side.
-    const back = 6.4 + film * 1.6, height = 2.7 - film * 1.0, side = 0.7 + film * Math.sin(t * 0.16) * 2.4;
+    const back = 6.4 + film * 1.6, height = 2.7 - film * 1.0, side = 0.7 + film * Math.sin(t * 0.16) * (camera.aspect < 1 ? 1 : 2.4);
     const [x, z] = path.at(m), wantedTurn = headingAt(path, m);
     // The camera swings round behind the rider instead of looking down the road, which on a
     // hairpin would leave the rider out of the picture. It turns quicker at higher ground speed.
