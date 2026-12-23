@@ -38,7 +38,7 @@ import { prefetchRoute } from "./map/nativeMap.js";
 export default function App() {
   const realBike = useBike();
   // Demo Mode lasts until the app closes, so a rider never comes back to a simulated bike by accident.
-  const [demo, setDemo] = useState({ on: false, pace: "express" });
+  const [demo, setDemo] = useState({ on: false, pace: "express", sky: "rain", sound: false });
   const updateDemo = (change) => setDemo((d) => ({ ...d, ...change }));
   const [journey, setJourney] = useState(loadJourney);
   const [intro, setIntro] = useState("playing"); // playing | revealing | done
@@ -256,8 +256,12 @@ export default function App() {
   const settings = journey.settings;
   const setSetting = (key, value) => setJourney((j) => ({ ...j, settings: { ...j.settings, [key]: value } }));
 
+  // How a ride looks and sounds. A demo has its own choices and leaves the rider's settings alone.
+  const look = demo.on ? demo : settings;
+  const setLook = (key, value) => (demo.on ? updateDemo({ [key]: value }) : setSetting(key, value));
+
   let screen;
-  if (view === "ride" && route) screen = <Ride route={route} landmarks={landmarks} ride={ride} bike={bike} settings={settings} setSetting={setSetting} day={journey.day} onConnect={() => setSheet("connect")} />;
+  if (view === "ride" && route) screen = <Ride route={route} landmarks={landmarks} ride={ride} bike={bike} settings={settings} look={look} setLook={setLook} day={journey.day} onConnect={() => setSheet("connect")} />;
   else if (showWelcome) screen = <Welcome onSignIn={doSignIn} onSkip={() => setJourney((j) => ({ ...j, signInSkipped: true }))} />;
   else if (view === "history") screen = (
     <main className="screen enter-fwd" key="history" data-glass-fade="100" data-glass-alpha="">

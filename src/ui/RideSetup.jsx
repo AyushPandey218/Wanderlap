@@ -1,5 +1,6 @@
 import { Glass } from "../glass/Glass.jsx";
 import Segmented from "./Segmented.jsx";
+import { SKIES } from "../journey/sky.js";
 
 // Demo Mode switch on the home screen, with the options that only matter while it is on.
 export default function RideSetup({ demo, setDemo }) {
@@ -11,10 +12,21 @@ export default function RideSetup({ demo, setDemo }) {
         <span className="switch" aria-hidden="true" />
       </label>
       {demo.on && (
-        <div className="setting">
-          <span>Pace</span>
-          <Segmented label="Demo pace" value={demo.pace} onChange={(pace) => setDemo({ pace })} options={[["express", "Fast"], ["real", "Real time"]]} />
-        </div>
+        <>
+          <div className="setting">
+            <span>Pace</span>
+            <Segmented label="Demo pace" value={demo.pace} onChange={(pace) => setDemo({ pace })} options={[["express", "Fast"], ["real", "Real time"]]} />
+          </div>
+          <div className="setting">
+            <span>Weather</span>
+            <Segmented label="Demo weather" value={demo.sky} onChange={(sky) => setDemo({ sky })} options={SKIES} />
+          </div>
+          <label className="setting">
+            <span>Weather sound</span>
+            <input type="checkbox" role="switch" checked={demo.sound} onChange={(e) => setDemo({ sound: e.target.checked })} />
+            <span className="switch" aria-hidden="true" />
+          </label>
+        </>
       )}
     </Glass>
   );

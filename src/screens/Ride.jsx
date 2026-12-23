@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Pause, Play, Square, Maximize2, LocateFixed, Landmark } from "lucide-react";
+import { Pause, Play, Square, Maximize2, LocateFixed, Landmark, Volume2, VolumeX } from "lucide-react";
 import CityWeather from "../ui/CityWeather.jsx";
 import { Glass } from "../glass/Glass.jsx";
 import RideMap from "../map/RideMap.jsx";
@@ -8,9 +8,12 @@ import { nativeMapAvailable } from "../map/nativeMap.js";
 import TurnIcon from "../ui/TurnIcon.jsx";
 import Sheet from "../ui/Sheet.jsx";
 import { navigationAt, instruction } from "../ride/navigation.js";
+import { useCityWeather } from "../journey/weather.js";
+import { resolveSky, useLightning } from "../journey/sky.js";
+import { useAmbience } from "../audio/ambience.js";
 import { clock, dist, short, speed as fmtSpeed } from "../lib/format.js";
 
-export default function Ride({ route, landmarks = [], ride, bike, settings, setSetting, day, onConnect }) {
+export default function Ride({ route, landmarks = [], ride, bike, settings, look, setLook, day, onConnect }) {
   const [following, setFollowing] = useState(true);
   const [confirm, setConfirm] = useState(false);
   const [nativeFailed, setNativeFailed] = useState(false); // native map couldn't start: use the web map
@@ -28,6 +31,9 @@ export default function Ride({ route, landmarks = [], ride, bike, settings, setS
   // A landmark card shows from 150 m before a sight until 40 m after it.
   const near = landmarks.find((l) => meters >= l.at - 150 && meters <= l.at + 40) || null;
   const counting = ride.phase === "countdown";
+  const sky = resolveSky(look.sky, useCityWeather(route.points[0]));
+  const strikes = useLightning(sky === "storm");
+  useAmbience({ on: look.sound, sky, speed: riding ? live : 0, strikes });
   // Show "GO" briefly when the countdown hands over to the ride.
   const [go, setGo] = useState(false);
   const wasCounting = useRef(false);
@@ -78,6 +84,9 @@ export default function Ride({ route, landmarks = [], ride, bike, settings, setS
       <div className="map-buttons">
         <button className="round-glass" aria-label={following ? "Show whole route" : "Follow rider"} onClick={() => setFollowing(!following)}>
           {following ? <Maximize2 size={19} /> : <LocateFixed size={19} />}
+        </button>
+        <button className="round-glass" aria-label="Weather sound" aria-pressed={look.sound} onClick={() => setLook("sound", !look.sound)}>
+          {look.sound ? <Volume2 size={19} /> : <VolumeX size={19} />}
         </button>
       </div>
       <p className="road-chip">{nav.street}</p>

@@ -25,7 +25,7 @@ export function newJourney(today = localDate()) {
     lastCompletedOn: null,
     ridden: [],
     rides: [],
-    settings: { units: "km", keepAwake: true, buildings: true, rideGlass: false, reminder: false },
+    settings: { units: "km", keepAwake: true, buildings: true, rideGlass: false, reminder: false, sky: "live", sound: false },
     account: null, // { id, name, givenName, email, photo } from Google sign-in
   };
 }
