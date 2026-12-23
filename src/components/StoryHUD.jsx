@@ -41,7 +41,7 @@ export default function StoryHUD({ beats, meters, units, stats, riding, tag, not
           <span className="story-kind">{beat.kind}<span aria-hidden="true">{where}</span></span>
           <h2>{beat.title}</h2>
           {beat.text && <p>{beat.text}</p>}
-          {beat.source && <small>From {beat.source}</small>}
+          {beat.source && <small>From {beat.source}, CC BY-SA</small>}
         </article>
         {peek && (
           <dl className="story-stats" aria-label="Ride stats">
