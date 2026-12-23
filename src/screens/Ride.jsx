@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import { Pause, Play, Square, Maximize2, LocateFixed, Landmark, Volume2, VolumeX } from "lucide-react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { Pause, Play, Square, Maximize2, LocateFixed, Landmark, Volume2, VolumeX, Map as MapIcon, Building2 } from "lucide-react";
 import CityWeather from "../ui/CityWeather.jsx";
 import { Glass } from "../glass/Glass.jsx";
 import RideMap from "../map/RideMap.jsx";
@@ -13,10 +13,16 @@ import { resolveSky, useLightning } from "../journey/sky.js";
 import { useAmbience } from "../audio/ambience.js";
 import { clock, dist, short, speed as fmtSpeed } from "../lib/format.js";
 
+// Three.js is only downloaded when the street view is used.
+const StreetView = lazy(() => import("../scene/StreetView.jsx"));
+const PADDING = { top: 230, bottom: 330, left: 0, right: 0 };
+
 export default function Ride({ route, landmarks = [], ride, bike, settings, look, setLook, day, onConnect }) {
   const [following, setFollowing] = useState(true);
   const [confirm, setConfirm] = useState(false);
   const [nativeFailed, setNativeFailed] = useState(false); // native map couldn't start: use the web map
+  const [streetFailed, setStreetFailed] = useState(false); // no WebGL: keep the map
+  const street = look.rideView === "street" && !streetFailed;
   const units = settings.units;
   const meters = ride.ride.meters;
   const nav = navigationAt(route, meters);
@@ -49,13 +55,18 @@ export default function Ride({ route, landmarks = [], ride, bike, settings, look
 
   return (
     <div className={`ride ${counting || go ? "counting" : ""}`}>
-      {nativeMapAvailable() && !nativeFailed ? (
+      {street ? (
+        <Suspense fallback={<div className="ride-map" />}>
+          <StreetView route={route} meters={meters} speed={riding ? live : 0} cadence={riding ? cadence ?? 0 : 0} sky={sky} strikes={strikes}
+            landmarks={landmarks} padding={PADDING} onFail={() => setStreetFailed(true)} />
+        </Suspense>
+      ) : nativeMapAvailable() && !nativeFailed ? (
         <NativeRideMapView route={route} meters={meters} following={following} buildings={settings.buildings}
-          padding={{ top: 230, bottom: 330, left: 0, right: 0 }} landmarks={landmarks} nearAt={near?.at ?? null}
+          padding={PADDING} landmarks={landmarks} nearAt={near?.at ?? null}
           hidePuck={counting || go} onFail={() => setNativeFailed(true)} />
       ) : (
         <RideMap route={route} meters={meters} following={following} onFollowChange={setFollowing} buildings={settings.buildings} glassEffect={!!settings.rideGlass}
-        padding={{ top: 230, bottom: 330, left: 0, right: 0 }} landmarks={landmarks} nearAt={near?.at ?? null} />
+        padding={PADDING} landmarks={landmarks} nearAt={near?.at ?? null} />
       )}
 
       {near && !counting && (
@@ -82,9 +93,14 @@ export default function Ride({ route, landmarks = [], ride, bike, settings, look
       )}
 
       <div className="map-buttons">
-        <button className="round-glass" aria-label={following ? "Show whole route" : "Follow rider"} onClick={() => setFollowing(!following)}>
+        {!streetFailed && (
+          <button className="round-glass" aria-label={street ? "Show map" : "Show 3D street"} onClick={() => setLook("rideView", street ? "map" : "street")}>
+            {street ? <MapIcon size={19} /> : <Building2 size={19} />}
+          </button>
+        )}
+        {!street && <button className="round-glass" aria-label={following ? "Show whole route" : "Follow rider"} onClick={() => setFollowing(!following)}>
           {following ? <Maximize2 size={19} /> : <LocateFixed size={19} />}
-        </button>
+        </button>}
         <button className="round-glass" aria-label="Weather sound" aria-pressed={look.sound} onClick={() => setLook("sound", !look.sound)}>
           {look.sound ? <Volume2 size={19} /> : <VolumeX size={19} />}
         </button>

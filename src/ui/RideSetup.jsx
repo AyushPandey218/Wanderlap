@@ -18,6 +18,10 @@ export default function RideSetup({ demo, setDemo }) {
             <Segmented label="Demo pace" value={demo.pace} onChange={(pace) => setDemo({ pace })} options={[["express", "Fast"], ["real", "Real time"]]} />
           </div>
           <div className="setting">
+            <span>View</span>
+            <Segmented label="Demo view" value={demo.rideView} onChange={(rideView) => setDemo({ rideView })} options={[["street", "3D street"], ["map", "Map"]]} />
+          </div>
+          <div className="setting">
             <span>Weather</span>
             <Segmented label="Demo weather" value={demo.sky} onChange={(sky) => setDemo({ sky })} options={SKIES} />
           </div>

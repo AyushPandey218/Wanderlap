@@ -548,8 +548,8 @@ a.primary { text-decoration: none; }
 
 /* ---------- Native ride map (Android): the map is a native view behind a see-through page ---------- */
 html.native-map, html.native-map body, html.native-map #root, html.native-map .app { background: transparent !important; }
-.map-credit.native { position: fixed; z-index: 3; right: 10px; bottom: calc(var(--safe-bottom) + 302px); margin: 0; padding: 3px 7px; border-radius: 8px; background: rgba(5, 7, 11, 0.55); color: var(--faint); font-size: 9.5px; pointer-events: none; }
-@media (max-height: 720px) { .map-credit.native { bottom: calc(var(--safe-bottom) + 264px); } }
+.map-credit { position: fixed; z-index: 3; right: 10px; bottom: calc(var(--safe-bottom) + 302px); margin: 0; padding: 3px 7px; border-radius: 8px; background: rgba(5, 7, 11, 0.55); color: var(--faint); font-size: 9.5px; pointer-events: none; }
+@media (max-height: 720px) { .map-credit { bottom: calc(var(--safe-bottom) + 264px); } }
 
 /* ---------- Demo Mode ---------- */
 .setting-copy { display: flex; flex-direction: column; gap: 2px; padding: 10px 0; }
@@ -565,3 +565,7 @@ html.native-map, html.native-map body, html.native-map #root, html.native-map .a
 .ride-setup .segmented button, .profile .segmented button { min-width: 0; }
 .profile .segmented[aria-labelledby] button { min-width: 48px; }
 .round-glass[aria-pressed="true"] { color: #06101e; background: linear-gradient(180deg, var(--cta-top), var(--cta-bottom)); }
+
+/* ---------- 3D street view ---------- */
+.street-view canvas { width: 100%; height: 100%; display: block; }
+.street-note { position: fixed; z-index: 3; left: 14px; right: 76px; top: calc(var(--safe-top) + 152px); max-width: 300px; padding: 9px 12px; border-radius: 14px; background: rgba(16, 24, 40, 0.86); border: 1px solid var(--line); font-size: 12.5px; }

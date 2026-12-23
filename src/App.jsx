@@ -38,7 +38,7 @@ import { prefetchRoute } from "./map/nativeMap.js";
 export default function App() {
   const realBike = useBike();
   // Demo Mode lasts until the app closes, so a rider never comes back to a simulated bike by accident.
-  const [demo, setDemo] = useState({ on: false, pace: "express", sky: "rain", sound: false });
+  const [demo, setDemo] = useState({ on: false, pace: "express", rideView: "street", sky: "rain", sound: false });
   const updateDemo = (change) => setDemo((d) => ({ ...d, ...change }));
   const [journey, setJourney] = useState(loadJourney);
   const [intro, setIntro] = useState("playing"); // playing | revealing | done

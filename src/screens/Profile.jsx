@@ -135,6 +135,10 @@ export default function Profile({ journey, bike, settings, setSetting, onBike, o
         <Toggle label="Keep screen on while riding" value={settings.keepAwake} onChange={(v) => setSetting("keepAwake", v)} />
         <Toggle label="3D buildings on map" value={settings.buildings} onChange={(v) => setSetting("buildings", v)} />
         <div className="setting">
+          <span>Ride view</span>
+          <Segmented label="Ride view" value={settings.rideView} onChange={(v) => setSetting("rideView", v)} options={[["map", "Map"], ["street", "3D street"]]} />
+        </div>
+        <div className="setting">
           <span>Weather</span>
           <Segmented label="Ride weather" value={settings.sky} onChange={(v) => setSetting("sky", v)} options={SKIES} />
         </div>
