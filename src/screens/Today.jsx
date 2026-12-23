@@ -3,6 +3,7 @@ import { Glass } from "../glass/Glass.jsx";
 import MiniMap from "../map/MiniMap.jsx";
 import Avatar from "../ui/Avatar.jsx";
 import CityWeather from "../ui/CityWeather.jsx";
+import Segmented from "../ui/Segmented.jsx";
 import RideSetup from "../ui/RideSetup.jsx";
 import { DAYS, stageForDay, stageDays, stageName, stageTarget } from "../journey/stages.js";
 import { streak, totals, week } from "../journey/journey.js";
@@ -37,7 +38,7 @@ function Ring({ done }) {
   );
 }
 
-export default function Today({ journey, status, route, routeError, bike, today, landmarks = [], demo, setDemo, onStart, onBike, onProfile }) {
+export default function Today({ journey, status, route, routeError, bike, today, landmarks = [], demo, setDemo, picked, onRoute, onRandomRoute, onStart, onBike, onProfile }) {
   const units = journey.settings.units;
   const t = totals(journey);
   const s = streak(journey, today);
@@ -90,6 +91,8 @@ export default function Today({ journey, status, route, routeError, bike, today,
           )}
           <div className="hero-fade" aria-hidden="true" />
           <span className="chip floating">{status.kind === "ride" ? "TODAY’S ROUTE" : "DEMO ROUTE"}</span>
+          <Segmented label="Route selection" className="route-mode" value={picked ? "pick" : "random"}
+            onChange={(v) => (v === "random" ? onRandomRoute() : onRoute())} options={[["random", "Random"], ["pick", "Choose"]]} />
           {route && <CityWeather point={route.points[0]} units={units} className="hero-weather" />}
           <div className="hero-info">
             <p className="place">{route ? `${route.city}, ${route.country}` : "Choosing your route…"}</p>
