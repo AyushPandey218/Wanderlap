@@ -20,7 +20,7 @@ export default function Ride({ route, landmarks = [], ride, bike, settings, setS
   const after = route.maneuvers.find((m) => m.at > nav.upcoming.at + 0.5);
   const live = ride.fresh ? bike.data.speed || 0 : 0;
   const spd = fmtSpeed(live, units);
-  const eta = live > 0.5 ? Math.ceil(nav.remaining / (live / 3.6) / 60) : null;
+  const eta = live > 0.5 ? Math.ceil(nav.remaining / (live / 3.6) / (bike.timeScale || 1) / 60) : null;
   const pct = Math.min(100, (meters / route.length) * 100);
   const cadence = ride.fresh && bike.data.cadence !== undefined ? Math.round(bike.data.cadence) : null;
   const power = ride.fresh && bike.data.power !== undefined ? Math.max(0, bike.data.power) : null;
@@ -69,7 +69,7 @@ export default function Ride({ route, landmarks = [], ride, bike, settings, setS
           <b>{nav.upcoming.type === "arrive" ? short(nav.remaining, units) : short(nav.turnDistance, units)}</b>
           <span>{nav.upcoming.type === "arrive" ? "to the finish" : `${nav.instruction}${nav.nextStreet ? ` onto ${nav.nextStreet}` : ""}`}</span>
         </div>
-        <span className="ride-tag">{counting ? "READY" : ride.phase === "paused" ? "PAUSED" : "LIVE"}</span>
+        <span className="ride-tag">{counting ? "READY" : ride.phase === "paused" ? "PAUSED" : bike.demo ? "DEMO" : "LIVE"}</span>
       </Glass>
       {after && nav.upcoming.type !== "arrive" && (
         <p className="then-chip">Then {instruction(after).toLowerCase()} in {short(after.at - nav.upcoming.at, units)}</p>
@@ -108,7 +108,7 @@ export default function Ride({ route, landmarks = [], ride, bike, settings, setS
         </div>
         <div className="hud-progress">
           <div className="bar" role="progressbar" aria-label="Route progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct)}><span style={{ width: `${pct}%` }} /></div>
-          <div className="row small muted"><span><b className="bright">{dist(nav.remaining, units).value} {units}</b> to finish</span><span className="hud-right"><CityWeather point={route.points[0]} units={units} compact className="hud-weather" />{eta ? `~${eta} min` : `Day ${day}`}</span></div>
+          <div className="row small muted"><span><b className="bright">{dist(nav.remaining, units).value} {units}</b> to finish</span><span className="hud-right"><CityWeather point={route.points[0]} units={units} compact className="hud-weather" />{eta ? `~${eta} min` : bike.demo ? "Demo" : `Day ${day}`}</span></div>
         </div>
         {counting ? (
         <div className="hud-actions">
@@ -127,7 +127,17 @@ export default function Ride({ route, landmarks = [], ride, bike, settings, setS
         )}
       </Glass>
 
-      {confirm && (
+      {confirm && bike.demo && (
+        <Sheet title="End this demo?" onClose={() => setConfirm(false)}>
+          <p className="muted">Skip to the finish to see the Ride Invoice, sticker and GPX export for the whole route. Demo rides are never saved to your journey.</p>
+          <div className="sheet-actions">
+            <button className="primary" onClick={() => { setConfirm(false); ride.skipToFinish(); }}>Skip to the finish</button>
+            <button className="secondary" onClick={() => { setConfirm(false); ride.resume(); }}>Keep riding</button>
+            <button className="secondary danger" onClick={() => { setConfirm(false); ride.cancel(); }}>Leave demo ride</button>
+          </div>
+        </Sheet>
+      )}
+      {confirm && !bike.demo && (
         <Sheet title="End this ride?" onClose={() => setConfirm(false)}>
           <p className="muted">You’ve ridden {dist(meters, units).value} of {dist(route.length, units).value} {units}. The ride is saved, but Day {day} only counts once you finish the whole route — you can start it again any time.</p>
           <div className="sheet-actions">

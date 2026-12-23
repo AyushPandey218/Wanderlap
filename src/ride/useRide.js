@@ -56,6 +56,7 @@ export function useRide({ bike, route, settings, onFinish, onCancel }) {
   const [ride, setRide] = useState(emptyRide);
   const [notice, setNotice] = useState("");
   const stats = useRef({ cadence: 0, power: 0, heartRate: 0, heartRateSamples: 0, energy: null, samples: 0 });
+  const simulated = useRef(false); // fixed at the start, so switching bikes can't turn a demo into a real ride
   const trace = useRef([]); // one sample every 5 s: { t, d, s, c, p, h? }
   const r = useRef({});
   Object.assign(r.current, { phase, ride, bike, route, settings, onFinish, onCancel });
@@ -142,6 +143,7 @@ export function useRide({ bike, route, settings, onFinish, onCancel }) {
     if (!fresh(bike)) return false;
     stats.current = { cadence: 0, power: 0, heartRate: 0, heartRateSamples: 0, energy: null, samples: 0 };
     trace.current = [];
+    simulated.current = !!bike.demo;
     setRide(emptyRide());
     setNotice("");
     setCount(COUNTDOWN);
@@ -207,7 +209,7 @@ export function useRide({ bike, route, settings, onFinish, onCancel }) {
       energy: s.energy,
       completed,
       samples,
-      ...(c.bike.demo ? { demo: true } : {}),
+      ...(simulated.current ? { demo: true } : {}),
     };
     r.current.phase = "idle";
     setPhase("idle");

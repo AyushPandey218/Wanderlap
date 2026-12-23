@@ -337,7 +337,8 @@ export async function renderCard({
   ctx.fillStyle = COLORS.textMuted;
   ctx.font = `500 20px ${MONO}`;
   const subParts = [`${record.city || "GLOBAL"}`];
-  if (record.day != null) subParts.push(`DAY ${record.day}`);
+  if (record.demo) subParts.push("DEMO RIDE");
+  else if (record.day != null) subParts.push(`DAY ${record.day}`);
   if (check?.title) subParts.push(check.title.toUpperCase());
   ctx.fillText(subParts.join(" · "), left, 798);
 
@@ -362,7 +363,7 @@ export async function renderCard({
   ctx.textAlign = "right";
   ctx.fillStyle = COLORS.textMuted;
   ctx.font = `600 20px ${MONO}`;
-  ctx.fillText(`#${String(record.day ?? 1).padStart(3, "0")}`, right, 878);
+  ctx.fillText(record.demo ? "#DEMO" : `#${String(record.day ?? 1).padStart(3, "0")}`, right, 878);
 
   // 5 crisp bold tabular stats (row 1: 3 stats, row 2: 2 stats)
   const stats = formatInvoiceStats(record, units);
@@ -533,15 +534,16 @@ export async function renderCard({
 
 export async function shareCanvas(canvas, day) {
   const dataUrl = canvas.toDataURL("image/png");
-  const name = `wanderlap-day-${day}.png`;
+  const name = day == null ? "wanderlap-demo.png" : `wanderlap-day-${day}.png`;
+  const title = day == null ? "Wanderlap · Demo ride" : `Wanderlap · Day ${day}`;
   if (Capacitor.isNativePlatform()) {
     const { uri } = await Filesystem.writeFile({ path: name, data: dataUrl.split(",")[1], directory: Directory.Cache });
-    await Share.share({ title: `Wanderlap · Day ${day}`, files: [uri], dialogTitle: "Share your day" });
+    await Share.share({ title, files: [uri], dialogTitle: "Share your day" });
     return;
   }
   const blob = await (await fetch(dataUrl)).blob();
   const file = new File([blob], name, { type: "image/png" });
-  if (navigator.canShare?.({ files: [file] })) return navigator.share({ files: [file], title: `Wanderlap · Day ${day}` });
+  if (navigator.canShare?.({ files: [file] })) return navigator.share({ files: [file], title });
   const a = document.createElement("a");
   a.href = dataUrl;
   a.download = name;
