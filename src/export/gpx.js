@@ -46,10 +46,10 @@ export function interpolatePoint(points, meters) {
 export function buildGPX({ record = {}, routePoints = [], samples = [] } = {}) {
   const end = Date.parse(record.date);
   const startMs = (Number.isFinite(end) ? end : Date.now()) - Math.round((record.seconds || 0) * 1000);
-  const trackName =
-    [record.city, record.name].filter(Boolean).join(" · ") ||
-    `Wanderlap Day ${record.day || 1}`;
+  const routeName = [record.city, record.name].filter(Boolean).join(" · ") || `Wanderlap Day ${record.day || 1}`;
+  const trackName = record.demo ? `Demo · ${routeName}` : routeName;
   const descParts = [];
+  if (record.demo) descParts.push("Simulated ride (Wanderlap Demo Mode)");
   if (record.day != null) descParts.push(`Day ${record.day} of 365`);
   if (record.meters != null) descParts.push(`${(record.meters / 1000).toFixed(2)} km`);
   if (record.city && record.country) descParts.push(`${record.city}, ${record.country}`);
@@ -127,7 +127,7 @@ export async function downloadGPX({ record = {}, routePoints = [], samples = [],
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
-  const name = filename || `wanderlap-day-${record.day ?? 1}-${slugCity || "ride"}.gpx`;
+  const name = filename || `wanderlap-${record.demo ? "demo" : `day-${record.day ?? 1}`}-${slugCity || "ride"}.gpx`;
 
   if (Capacitor.getPlatform() === "android") {
     const result = await GpxFile.save({filename: name, xml});

@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { Bluetooth, Loader2 } from "lucide-react";
 import Sheet from "./Sheet.jsx";
 
-export default function ConnectSheet({ bike, onClose, onConnected }) {
+export default function ConnectSheet({ bike, onClose, onConnected, onDemo }) {
   useEffect(() => {
     if (bike.status === "connected") onConnected();
   }, [bike.status]);
@@ -28,6 +28,7 @@ export default function ConnectSheet({ bike, onClose, onConnected }) {
           {scanning ? <Loader2 size={18} className="spin" aria-hidden="true" /> : <Bluetooth size={18} aria-hidden="true" />}
           {bike.status === "scanning" ? "Searching…" : bike.status === "connecting" ? "Connecting…" : "Search for bikes"}
         </button>
+        {onDemo && <button className="secondary" onClick={onDemo}>No bike? Use Demo Mode</button>}
       </div>
     </Sheet>
   );

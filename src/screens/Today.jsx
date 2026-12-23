@@ -1,8 +1,9 @@
-import { Play, Flame, Lock, PartyPopper, Check, Route as RouteIcon, Timer, CornerUpRight, Landmark } from "lucide-react";
+import { Play, Flame, Lock, PartyPopper, Check, Route as RouteIcon, Timer, CornerUpRight, Landmark, Shuffle } from "lucide-react";
 import { Glass } from "../glass/Glass.jsx";
 import MiniMap from "../map/MiniMap.jsx";
 import Avatar from "../ui/Avatar.jsx";
 import CityWeather from "../ui/CityWeather.jsx";
+import RideSetup from "../ui/RideSetup.jsx";
 import { DAYS, stageForDay, stageDays, stageName, stageTarget } from "../journey/stages.js";
 import { streak, totals, week } from "../journey/journey.js";
 import { dist } from "../lib/format.js";
@@ -17,9 +18,9 @@ function greeting(d = new Date()) {
 function BikePill({ bike, onBike }) {
   const on = bike.status === "connected";
   return (
-    <button className={`bike-pill ${on ? "on" : ""}`} onClick={onBike} aria-label={on ? `Bike connected: ${bike.name}` : "Connect bike"}>
+    <button className={`bike-pill ${on ? "on" : ""}`} onClick={onBike} aria-label={bike.demo ? "Demo bike in use. Connect a real bike" : on ? `Bike connected: ${bike.name}` : "Connect bike"}>
       <span className="dot" aria-hidden="true" />
-      {on ? "Bike ready" : "Connect"}
+      {bike.demo ? "Demo bike" : on ? "Bike ready" : "Connect"}
     </button>
   );
 }
@@ -36,7 +37,7 @@ function Ring({ done }) {
   );
 }
 
-export default function Today({ journey, status, route, routeError, bike, today, landmarks = [], onStart, onBike, onProfile }) {
+export default function Today({ journey, status, route, routeError, bike, today, landmarks = [], demo, setDemo, onRouteSetting, onStart, onBike, onProfile }) {
   const units = journey.settings.units;
   const t = totals(journey);
   const s = streak(journey, today);
@@ -46,6 +47,7 @@ export default function Today({ journey, status, route, routeError, bike, today,
   const { first, last } = stageDays(stage);
   const km = (m) => (units === "mi" ? (m / 1609.344).toFixed(1) : (m / 1000).toFixed(1));
   const done = journey.day - 1;
+  const rideMinutes = route ? Math.max(1, Math.round((route.length / 1000 / 20) * 60 / (bike.timeScale || 1))) : "–";
   const firstName = journey.account?.givenName;
 
   return (
@@ -79,31 +81,34 @@ export default function Today({ journey, status, route, routeError, bike, today,
         </Glass>
       )}
 
-      {status.kind === "ride" && (
-        <section className="hero" aria-label="Today’s route">
+      {(status.kind === "ride" || demo.on) && (
+        <section className="hero" aria-label={status.kind === "ride" ? "Today’s route" : "Demo route"}>
           {route ? (
             <MiniMap points={route.points} tilt className="hero-map" label={`Route map of ${route.name}, ${route.city}`} />
           ) : (
             <div className="hero-map skeleton">{routeError ? <p className="error">{routeError}</p> : null}</div>
           )}
           <div className="hero-fade" aria-hidden="true" />
-          <span className="chip floating">TODAY’S ROUTE</span>
+          <span className="chip floating">{status.kind === "ride" ? "TODAY’S ROUTE" : "DEMO ROUTE"}</span>
+          <button className="route-mode" aria-label="Daily route setting: random every day" onClick={onRouteSetting}><Shuffle size={14} aria-hidden="true" />Random daily</button>
           {route && <CityWeather point={route.points[0]} units={units} className="hero-weather" />}
           <div className="hero-info">
-            <p className="place">{route ? `${route.city}, ${route.country}` : "Choosing your route…"}</p>
+            <p className="place">{route ? `${route.city}, ${route.country}` : "Drawing your route…"}</p>
             <h2>{route?.name || " "}</h2>
             <div className="hero-chips">
               <span><RouteIcon size={14} aria-hidden="true" />{route ? dist(route.length, units, 1).value : "–"} {units}</span>
-              <span><Timer size={14} aria-hidden="true" />~{route ? Math.max(1, Math.round((route.length / 1000 / 20) * 60)) : "–"} min</span>
+              <span><Timer size={14} aria-hidden="true" />~{rideMinutes} min</span>
               <span><CornerUpRight size={14} aria-hidden="true" />{route ? route.turns : "–"} turns</span>
               {landmarks.length > 0 && <span><Landmark size={14} aria-hidden="true" />{landmarks.length} {landmarks.length === 1 ? "sight" : "sights"}</span>}
             </div>
             <button className="primary big start" onClick={onStart} disabled={!route}>
-              <Play size={18} fill="currentColor" aria-hidden="true" /> Start Day {day}
+              <Play size={18} fill="currentColor" aria-hidden="true" /> {demo.on ? "Start demo ride" : `Start Day ${day}`}
             </button>
           </div>
         </section>
       )}
+
+      <RideSetup demo={demo} setDemo={setDemo} />
 
       <Glass as="section" className="card week-card" aria-label="This week">
         <div className="row baseline">

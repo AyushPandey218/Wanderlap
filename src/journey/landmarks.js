@@ -1,6 +1,7 @@
 // Landmarks along today's route, from Wikipedia (articles with coordinates) — fetched once
 // per route on the phone and cached. Keeps places within ~110 m of the path: museums,
-// monuments, towers, bridges, parks, places of worship… with Wikipedia's one-line description.
+// monuments, towers, bridges, parks, places of worship… with Wikipedia's one-line description
+// and the opening of the article, which Cinema Story tells as you pass.
 import { haversine } from "../ride/ride.js";
 
 const API = "https://en.wikipedia.org/w/api.php";
@@ -39,7 +40,7 @@ export const KINDS = [
   ["Landmark", /landmark|building|hall|library|house|gate|pavilion|observatory|cemetery|zoo|aquarium/i],
 ];
 const SKIP = /station|street|road|avenue|boulevard|highway|motorway|railway|metro|subway|bus |tram|airport|company|organi[sz]ation|corporation|school|hotel|restaurant|caf[eé]|shop|store|neighbou?rhood|district|borough|suburb|village|ward|parish|constituency|electoral|municipality|event|festival|exposition|fair\b|embassy|consulate|bank|hospital|clinic|airline|brand|band|album|film|novel|person|player|footballer|politician|artist|human settlement|census|former|demolished|disambiguation|apartment|office|headquarters/i;
-const PRIORITY = { Museum: 5, Monument: 5, Tower: 5, "Place of worship": 4, Palace: 5, Bridge: 4, Park: 3, Square: 3, Waterfront: 3, Stage: 3, Market: 3, University: 2, Landmark: 2 };
+export const PRIORITY = { Museum: 5, Monument: 5, Tower: 5, "Place of worship": 4, Palace: 5, Bridge: 4, Park: 3, Square: 3, Waterfront: 3, Stage: 3, Market: 3, University: 2, Landmark: 2 };
 
 // Picks up to 8 landmarks, best first, at least 350 m apart. `cands`: [{title, desc, d, at, pos, disambig}]
 export function pickLandmarks(cands) {
@@ -53,8 +54,16 @@ export function pickLandmarks(cands) {
   const picked = [];
   for (const c of scored) if (picked.length < 8 && picked.every((p) => Math.abs(p.at - c.at) > 350)) picked.push(c);
   return picked
-    .map((c) => ({ name: c.title.replace(/ \([^)]*\)$/, ""), kind: c.kind, desc: c.desc[0].toUpperCase() + c.desc.slice(1), at: c.at, pos: c.pos }))
+    .map((c) => ({ title: c.title, name: c.title.replace(/ \([^)]*\)$/, ""), kind: c.kind, desc: c.desc[0].toUpperCase() + c.desc.slice(1), at: c.at, pos: c.pos }))
     .sort((a, b) => a.at - b.at);
+}
+
+// The first sentences of an article, tidied up and cut at a sentence end where there is one.
+export function trimStory(extract, max = 240) {
+  const text = (extract || "").replace(/\s+/g, " ").replace(/\(\s*[;,]\s*/g, "(").replace(/ ?\(\s*\)/g, "").trim();
+  if (text.length <= max) return text;
+  const cut = text.slice(0, max), end = cut.search(/[.!?](?=\s+[^.!?]*$)/);
+  return end > max / 3 ? cut.slice(0, end + 1) : `${cut.slice(0, cut.lastIndexOf(" ")).replace(/[,;:]$/, "")}…`;
 }
 
 async function api(params) {
@@ -108,6 +117,13 @@ export async function fetchLandmarks(route) {
     }
   }
   const list = pickLandmarks([...found.values()]);
+  if (list.length) {
+    const j = await api({ action: "query", prop: "extracts", exintro: "1", explaintext: "1", exsentences: "2", exlimit: "max", titles: list.map((l) => l.title).join("|") });
+    for (const p of j?.query?.pages || []) {
+      const l = list.find((x) => x.title === p.title), story = trimStory(p.extract);
+      if (l && story) l.story = story;
+    }
+  }
   try {
     const all = readCache();
     all[route.id] = list;

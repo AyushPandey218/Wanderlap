@@ -1,4 +1,4 @@
-// Renders a 1080×1920 V4 "Wanderlap · Ride Invoice" share card and shares it.
+// Renders a ride as a 1080×1920 V4 "Wanderlap · Ride Invoice" card or as a transparent sticker, and shares it.
 import { Capacitor } from "@capacitor/core";
 import { Filesystem, Directory } from "@capacitor/filesystem";
 import { Share } from "@capacitor/share";
@@ -337,7 +337,8 @@ export async function renderCard({
   ctx.fillStyle = COLORS.textMuted;
   ctx.font = `500 20px ${MONO}`;
   const subParts = [`${record.city || "GLOBAL"}`];
-  if (record.day != null) subParts.push(`DAY ${record.day}`);
+  if (record.demo) subParts.push("DEMO RIDE");
+  else if (record.day != null) subParts.push(`DAY ${record.day}`);
   if (check?.title) subParts.push(check.title.toUpperCase());
   ctx.fillText(subParts.join(" · "), left, 798);
 
@@ -362,7 +363,7 @@ export async function renderCard({
   ctx.textAlign = "right";
   ctx.fillStyle = COLORS.textMuted;
   ctx.font = `600 20px ${MONO}`;
-  ctx.fillText(`#${String(record.day ?? 1).padStart(3, "0")}`, right, 878);
+  ctx.fillText(record.demo ? "#DEMO" : `#${String(record.day ?? 1).padStart(3, "0")}`, right, 878);
 
   // 5 crisp bold tabular stats (row 1: 3 stats, row 2: 2 stats)
   const stats = formatInvoiceStats(record, units);
@@ -531,17 +532,127 @@ export async function renderCard({
   return c;
 }
 
-export async function shareCanvas(canvas, day) {
+/**
+ * Pure helper: what the sticker says.
+ */
+export function stickerText(record = {}, units = "km") {
+  return {
+    place: [record.city, record.country].filter(Boolean).join(", "),
+    name: record.name || `${record.city || "Ride"} Route`,
+    stats: formatInvoiceStats(record, units).slice(0, 3),
+    tag: record.demo ? "DEMO RIDE" : record.day != null ? `DAY ${record.day}` : "",
+  };
+}
+
+// Breaks text into at most `max` lines; the last one ends in "…" when it doesn't all fit.
+function wrapText(ctx, text, width, max) {
+  const lines = [""];
+  for (const word of text.split(" ")) {
+    const longer = lines.at(-1) ? `${lines.at(-1)} ${word}` : word;
+    if (ctx.measureText(longer).width <= width || !lines.at(-1)) lines[lines.length - 1] = longer;
+    else lines.push(word);
+  }
+  const shown = lines.slice(0, max);
+  let last = shown.at(-1);
+  if (lines.length > max || ctx.measureText(last).width > width) {
+    while (last && ctx.measureText(`${last}…`).width > width) last = last.slice(0, -1).trimEnd();
+    shown[shown.length - 1] = `${last}…`;
+  }
+  return shown;
+}
+
+/**
+ * Transparent 1080×1920 PNG to lay over a photo. Nothing is painted behind the route and text;
+ * soft shadows keep them readable on bright pictures. The top and bottom stay empty, where
+ * story apps put their own controls.
+ */
+export async function renderSticker({ record = {}, points = [], units = "km" } = {}) {
+  await document.fonts?.ready;
+  const c = document.createElement("canvas");
+  c.width = W;
+  c.height = H;
+  const ctx = c.getContext("2d");
+  const { place, name, stats, tag } = stickerText(record, units);
+  const left = 96, width = W - left * 2;
+  const shadow = (blur, color = "rgba(0, 0, 0, 0.55)") => { ctx.shadowBlur = blur; ctx.shadowColor = color; };
+
+  if (Array.isArray(points) && points.length > 1) {
+    const box = { x: left + 40, y: 340, w: width - 80, h: 640 };
+    ctx.lineCap = ctx.lineJoin = "round";
+    const P = routePath(ctx, points, box);
+    shadow(40);
+    ctx.strokeStyle = "rgba(8, 10, 14, 0.5)";
+    ctx.lineWidth = 26;
+    ctx.stroke();
+    shadow(26, COLORS.coral);
+    ctx.strokeStyle = COLORS.coral;
+    ctx.lineWidth = 14;
+    ctx.stroke();
+    shadow(0);
+    ctx.strokeStyle = COLORS.coralCore;
+    ctx.lineWidth = 4;
+    ctx.stroke();
+    for (const [[x, y], fill] of [[P[0], "#080A0E"], [P.at(-1), COLORS.coral]]) {
+      ctx.beginPath();
+      ctx.arc(x, y, 15, 0, Math.PI * 2);
+      ctx.fillStyle = fill;
+      ctx.fill();
+      ctx.strokeStyle = "#FFFFFF";
+      ctx.lineWidth = 6;
+      ctx.stroke();
+    }
+  }
+
+  shadow(18, "rgba(0, 0, 0, 0.9)");
+  ctx.textAlign = "left";
+  ctx.textBaseline = "alphabetic";
+  ctx.fillStyle = "#FFFFFF";
+  ctx.font = `600 34px ${FONT}`;
+  ctx.fillText(place, left, 1096, width);
+  ctx.font = `800 76px ${FONT}`;
+  const lines = wrapText(ctx, name, width, 2);
+  lines.forEach((line, i) => ctx.fillText(line, left, 1184 + i * 84));
+
+  const statY = 1184 + lines.length * 84 + 58;
+  stats.forEach((st, i) => {
+    const x = left + (width / 3) * i;
+    ctx.fillStyle = "#FFFFFF";
+    ctx.font = `800 70px ${FONT}`;
+    ctx.fillText(st.value, x, statY);
+    const valueW = ctx.measureText(st.value).width;
+    ctx.font = `700 24px ${FONT}`;
+    if (st.unit) ctx.fillText(st.unit, x + valueW + 10, statY);
+    ctx.font = `700 26px ${FONT}`;
+    ctx.fillText(st.label, x, statY + 44);
+  });
+
+  ctx.fillStyle = "#FFFFFF";
+  ctx.font = `800 32px ${FONT}`;
+  ctx.fillText("WANDERLAP", left, statY + 124);
+  if (tag) {
+    ctx.textAlign = "right";
+    ctx.font = `700 28px ${FONT}`;
+    ctx.fillText(tag, left + width, statY + 124);
+  }
+  return c;
+}
+
+export function shareFileName(day, kind = "invoice") {
+  return `wanderlap-${day == null ? "demo" : `day-${day}`}${kind === "sticker" ? "-sticker" : ""}.png`;
+}
+
+export async function shareCanvas(canvas, day, kind) {
   const dataUrl = canvas.toDataURL("image/png");
-  const name = `wanderlap-day-${day}.png`;
+  const name = shareFileName(day, kind);
+  const title = day == null ? "Wanderlap · Demo ride" : `Wanderlap · Day ${day}`;
   if (Capacitor.isNativePlatform()) {
     const { uri } = await Filesystem.writeFile({ path: name, data: dataUrl.split(",")[1], directory: Directory.Cache });
-    await Share.share({ title: `Wanderlap · Day ${day}`, files: [uri], dialogTitle: "Share your day" });
+    await Share.share({ title, files: [uri], dialogTitle: "Share your day" });
     return;
   }
   const blob = await (await fetch(dataUrl)).blob();
   const file = new File([blob], name, { type: "image/png" });
-  if (navigator.canShare?.({ files: [file] })) return navigator.share({ files: [file], title: `Wanderlap · Day ${day}` });
+  if (navigator.canShare?.({ files: [file] })) return navigator.share({ files: [file], title });
   const a = document.createElement("a");
   a.href = dataUrl;
   a.download = name;

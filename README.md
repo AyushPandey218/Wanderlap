@@ -39,6 +39,19 @@
 
 ---
 
+## 🎬 90-Second Demo Day Script
+
+No bike required on stage — show why Wanderlap turns boring indoor cardio into a **pedal-powered midnight road movie**:
+
+1. **00–30s · Zero-Install Web Demo & Rain Ambience**  
+   Open the Web app, toggle **Demo Mode** (`src/bike/demoBike.js`) on **today's random route** in **midnight rain**, and turn on the zero-copyright **Web Audio weather soundscape** (`src/audio/ambience.js`) — full-bleed dark 3D streets, zero Bluetooth setup.
+2. **30–60s · Cinema Ride HUD & Micro-Story Beats**  
+   Tap the **Film** button to enter **Cinema Story HUD** (`src/components/StoryHUD.jsx`). Raw watts and countdowns disappear behind floating chapter dots (`2/4 stories`) and landmark micro-stories (`src/story/storyBeats.js`) along the route — tap *Peek stats* only if you want numbers.
+3. **60–90s · Ride Invoice, Sticker & Strava GPX**  
+   Finish the ride to flip into the **V4 Ride Invoice** (`PAID · 領収済`, 5 core stats + 3 `km/h` splits), switch to the **1080×1920 transparent PNG sticker** (`renderSticker`) for IG Story / Xiaohongshu photo overlays, and click **Export GPX** (`src/export/gpx.js`) for Strava / Garmin / Keep import.
+
+---
+
 ## ✨ Highlights
 
 <table>
@@ -90,7 +103,7 @@
 | Rule | How it works |
 |---|---|
 | **Your own Day 1** | Each rider's journey starts the day they begin and runs to Day 365. |
-| **One route a day** | Picked at random from the current stage's pool and kept, so reopening the app never changes it. Ridden routes aren't repeated. |
+| **One route a day** | Picked at random from the current stage's pool and kept, so reopening the app never changes it. Ridden routes aren't repeated. Routes can't be picked: the **Random daily** setting on the route card shows the pool the draw comes from. |
 | **Unfinished days carry over** | A day only counts when its whole route is ridden. At most one new day unlocks per calendar day. |
 | **Getting harder** | 26 stages of two weeks. Difficulty is distance only — about **3 km** in Stage 1 up to about **30 km** in Stage 26. |
 | **Reminders** | A morning nudge with today's route, and an evening one when your streak is about to end. Skipped once you've ridden. |
@@ -101,7 +114,7 @@
 2. Open Wanderlap, sign in with Google (optional), and connect your bike from **Profile** or the **Connect** button.
 3. After that, the app updates itself: new releases show up as **Update available** (or **Profile → Check for updates**).
 
-Needs Android 7.0+ and an indoor bike that speaks the standard **FTMS** Bluetooth service.
+Needs Android 7.0+ and an indoor bike that speaks the standard **FTMS** Bluetooth service. No bike? **Demo Mode** simulates one; demo rides never count towards your journey.
 
 ## 🛠️ Built with (all free)
 
@@ -110,6 +123,8 @@ Needs Android 7.0+ and an indoor bike that speaks the standard **FTMS** Bluetoot
 | App | React 18 + Vite, packaged for Android with Capacitor 8 |
 | Bike | `@capacitor-community/bluetooth-le` / Web Bluetooth — FTMS Indoor Bike Data |
 | Ride map | **MapLibre Native** on Android (native plugin, offline route areas); MapLibre GL JS 6 in the browser — OpenFreeMap tiles, custom night style, 3D buildings |
+| Street view | **Three.js** — real buildings and roads from the same OpenFreeMap tiles, with rain, snow and storm (`src/scene/`) |
+| Weather sound | Web Audio, synthesised in the app with no recordings (`src/audio/ambience.js`) |
 | Glass UI | Custom WebGL2 renderer (`src/glass/`): refraction, blur, chromatic edge, rim light |
 | Routes | Pre-generated with the FOSSGIS OSRM bicycle router and shipped in the app (`src/data/routes/`) |
 | Account & storage | Google sign-in + Google Sheets and Drive APIs, `drive.file` scope only |
@@ -132,7 +147,7 @@ Signed in, your journey is a spreadsheet in your own Google Drive with four tabs
 
 ```bash
 npm install            # also applies a small fix to the sign-in plugin (scripts/patch-social-login.mjs)
-npm run dev            # browser preview (rides need a Web Bluetooth bike)
+npm run dev            # browser preview (ride with Demo Mode, or a real bike over Web Bluetooth)
 npm test               # journey, ride, route, navigation, sheets, updates and feature tests
 npm run android:sync   # build the web app and copy it into android/
 ```

@@ -2,6 +2,16 @@
 
 Each version's section becomes the notes of its GitHub release and is shown in the app's update sheet.
 
+## Unreleased
+
+- **Demo Mode.** Ride without a bike, on your phone or in any browser. A simulated bike rides the day's route up to ten times faster, about a minute for a 3 km route, or at real speed. Demo rides are labelled and never change your journey, streak or totals.
+- **3D street view.** See the ride from street level, with the route's real buildings, street lamps, rain, snow and storms. With a real bike the map stays the default; switch any time during a ride or under Profile → Riding.
+- **Cinema Story.** Tap the Film button to swap the panels for four chapters about the places you pass. Peek stats brings the numbers back for a moment.
+- **Weather sound.** Rain, wind, thunder and tyres on the road, made in the app. Off by default.
+- **Random daily.** A setting on the route card shows that each day's route is drawn at random from your current stage's pool, and how many routes are left in the draw.
+- **Sticker.** Share a see-through picture of your route and stats to lay over your own photo.
+- **Fixed:** in the browser, the ride map could go blank during a ride.
+
 ## 0.6.0
 
 - **Export a ride.** On the ride summary, tap the download icon or choose Export GPX under Share. Android lets you choose where to save the file. The track follows your virtual route.

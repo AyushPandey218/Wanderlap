@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { buildGPX, interpolatePoint } from "../src/export/gpx.js";
 import { packSamples, unpackSamples } from "../src/account/records.js";
-import { formatInvoiceStats, formatSplitRows, buildBarcodeBars } from "../src/share/card.js";
+import { formatInvoiceStats, formatSplitRows, buildBarcodeBars, renderSticker, shareFileName, stickerText } from "../src/share/card.js";
 import { buildSample, computeAvgHeartRate } from "../src/ride/useRide.js";
 
 const tokyoRecord = {
@@ -142,4 +142,40 @@ test("buildBarcodeBars is deterministic", () => {
   const b = buildBarcodeBars("tokyo-mock-01");
   assert.deepEqual(a, b);
   assert.equal(a.length, 58);
+});
+
+test("stickerText keeps three stats and says when the ride was a demo", () => {
+  const real = stickerText(tokyoRecord, "km");
+  assert.equal(real.place, "Tokyo, Japan");
+  assert.equal(real.tag, "DAY 42");
+  assert.deepEqual(real.stats.map((s) => s.key), ["distance", "time", "speed"]);
+  assert.equal(stickerText({ ...tokyoRecord, day: undefined, demo: true }).tag, "DEMO RIDE");
+  assert.equal(stickerText(tokyoRecord, "mi").stats[0].unit, "MI");
+  assert.equal(stickerText({ city: "Kyoto" }).name, "Kyoto Route");
+});
+
+test("renderSticker draws on a 1080×1920 canvas and never paints a background", async () => {
+  const calls = [];
+  const ctx = new Proxy({}, {
+    get: (own, key) => own[key] ?? (key === "measureText" ? (t) => ({ width: String(t).length * 40 }) : (...args) => { calls.push([key, ...args]); }),
+    set: (own, key, value) => { own[key] = value; return true; },
+  });
+  const before = globalThis.document;
+  globalThis.document = { createElement: () => ({ getContext: () => ctx }) };
+  try {
+    const canvas = await renderSticker({ record: { ...tokyoRecord, name: "A very long route name that can not possibly fit on two lines of a sticker" }, points: tokyoRoute });
+    assert.deepEqual([canvas.width, canvas.height], [1080, 1920]);
+  } finally { globalThis.document = before; }
+  assert.ok(!calls.some(([name]) => ["fillRect", "drawImage", "roundRect"].includes(name)));
+  const text = calls.filter(([name]) => name === "fillText");
+  for (const wanted of ["Tokyo, Japan", "14.2", "38:12", "WANDERLAP", "DAY 42"]) assert.ok(text.some(([, t]) => t === wanted), wanted);
+  assert.equal(text.filter(([, t]) => String(t).endsWith("…")).length, 1);
+  for (const [, , x, y] of text) assert.ok(x >= 0 && x <= 1080 && y > 250 && y < 1920 - 250, "outside the area story apps leave free");
+});
+
+test("the invoice and the sticker are saved under different names", () => {
+  assert.equal(shareFileName(7), "wanderlap-day-7.png");
+  assert.equal(shareFileName(7, "sticker"), "wanderlap-day-7-sticker.png");
+  assert.equal(shareFileName(null), "wanderlap-demo.png");
+  assert.equal(shareFileName(null, "sticker"), "wanderlap-demo-sticker.png");
 });

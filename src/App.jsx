@@ -3,9 +3,10 @@ import { useEffect, useRef, useState } from "react";
 const TAB_ORDER = ["today", "journey", "stats", "profile"];
 import { GlassProvider } from "./glass/Glass.jsx";
 import { useBike } from "./bike/useBike.js";
+import { useDemoBike, demoTimeScale } from "./bike/demoBike.js";
 import { useRide } from "./ride/useRide.js";
 import { loadJourney, saveJourney } from "./journey/storage.js";
-import { assign, recordRide, todayStatus, localDate, newJourney, streak } from "./journey/journey.js";
+import { assign, drawRoute, recordRide, todayStatus, localDate, newJourney, streak } from "./journey/journey.js";
 import { loadStage, getRoute } from "./journey/routes.js";
 import { stageForDay } from "./journey/stages.js";
 import { cachedLandmarks, fetchLandmarks } from "./journey/landmarks.js";
@@ -21,6 +22,7 @@ import Journey from "./screens/Journey.jsx";
 import Stats from "./screens/Stats.jsx";
 import Profile from "./screens/Profile.jsx";
 import ConnectSheet from "./ui/ConnectSheet.jsx";
+import RandomRouteSheet from "./ui/RandomRouteSheet.jsx";
 import Intro from "./ui/Intro.jsx";
 import Welcome from "./screens/Welcome.jsx";
 import History from "./screens/History.jsx";
@@ -34,7 +36,10 @@ import { checkForUpdate } from "./lib/updates.js";
 import { prefetchRoute } from "./map/nativeMap.js";
 
 export default function App() {
-  const bike = useBike();
+  const realBike = useBike();
+  // Demo Mode lasts until the app closes, so a rider never comes back to a simulated bike by accident.
+  const [demo, setDemo] = useState({ on: false, pace: "express", rideView: "street", sky: "rain", sound: false });
+  const updateDemo = (change) => setDemo((d) => ({ ...d, ...change }));
   const [journey, setJourney] = useState(loadJourney);
   const [intro, setIntro] = useState("playing"); // playing | revealing | done
   const [tab, setTab] = useState("today");
@@ -54,6 +59,8 @@ export default function App() {
   const [view, setView] = useState("tabs");
   const [route, setRoute] = useState(null);
   const [routeError, setRouteError] = useState("");
+  const demoBike = useDemoBike(demo.on, demoTimeScale(route?.length, demo.pace));
+  const bike = demo.on ? demoBike : realBike;
   const [sheet, setSheet] = useState(null);
   const [last, setLast] = useState(null);
   const [today, setToday] = useState(localDate());
@@ -153,13 +160,23 @@ export default function App() {
     try { saveJourney(journey); } catch {}
   }, [journey]);
 
-  // Make sure today's journey day has a route, then load it.
+  // Make sure today's journey day has a route, then load it. When today is already ridden there
+  // is no day to ride, so Demo Mode draws a route of its own (kept only while the app is open).
+  const demoDraw = useRef(null);
   useEffect(() => {
-    if (status.kind !== "ride") return;
+    if (view === "ride" || (status.kind !== "ride" && !demo.on)) return;
     let cancelled = false;
     (async () => {
       try {
         let j = journey;
+        if (status.kind !== "ride") {
+          const pool = await loadStage(stageForDay(j.day));
+          if (cancelled) return;
+          demoDraw.current ||= drawRoute(pool, j.ridden).id;
+          const r = await getRoute(demoDraw.current);
+          if (!cancelled) { setRoute(r); setRouteError(""); }
+          return;
+        }
         if (!j.assignment || j.assignment.day !== j.day) {
           const pool = await loadStage(stageForDay(j.day));
           j = assign(j, pool, today, () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32);
@@ -173,7 +190,7 @@ export default function App() {
       }
     })();
     return () => { cancelled = true; };
-  }, [journey.day, journey.assignment?.routeId, status.kind, today]);
+  }, [journey.day, journey.assignment?.routeId, status.kind, today, demo.on, view === "ride"]);
 
   // Landmarks for today's route: cached instantly when known, otherwise fetched in the background.
   const [landmarks, setLandmarks] = useState([]);
@@ -209,6 +226,11 @@ export default function App() {
     onFinish(record) {
       const on = localDate();
       const passed = landmarks.filter((l) => l.at <= record.meters).map((l) => ({ name: l.name, kind: l.kind }));
+      if (record.demo) {
+        setLast({ ...record, on, landmarks: passed });
+        setView("complete");
+        return;
+      }
       const { samples, ...rest } = record;
       const full = { ...rest, on, day: journey.day, landmarks: passed };
       saveSamples(full.id, packSamples(samples));
@@ -233,8 +255,12 @@ export default function App() {
   const settings = journey.settings;
   const setSetting = (key, value) => setJourney((j) => ({ ...j, settings: { ...j.settings, [key]: value } }));
 
+  // How a ride looks and sounds. A demo has its own choices and leaves the rider's settings alone.
+  const look = demo.on ? demo : settings;
+  const setLook = (key, value) => (demo.on ? updateDemo({ [key]: value }) : setSetting(key, value));
+
   let screen;
-  if (view === "ride" && route) screen = <Ride route={route} landmarks={landmarks} ride={ride} bike={bike} settings={settings} setSetting={setSetting} day={journey.day} onConnect={() => setSheet("connect")} />;
+  if (view === "ride" && route) screen = <Ride route={route} landmarks={landmarks} ride={ride} bike={bike} settings={settings} look={look} setLook={setLook} day={journey.day} onConnect={() => setSheet("connect")} />;
   else if (showWelcome) screen = <Welcome onSignIn={doSignIn} onSkip={() => setJourney((j) => ({ ...j, signInSkipped: true }))} />;
   else if (view === "history") screen = (
     <main className="screen enter-fwd" key="history" data-glass-fade="100" data-glass-alpha="">
@@ -249,10 +275,10 @@ export default function App() {
   else if (view === "complete" && last) screen = <Complete onMessage={setToast} record={last} journey={journey} today={today} onDone={() => { setLeaving(null); setEnterDir("up"); setView("tabs"); setTab("today"); }} />;
   else {
     const tabs = {
-      today: <Today journey={journey} status={status} route={route} routeError={routeError} bike={bike} today={today} landmarks={landmarks} onStart={startRide} onBike={() => setSheet("connect")} onProfile={() => changeTab("profile")} />,
+      today: <Today journey={journey} status={status} route={route} routeError={routeError} bike={bike} today={today} landmarks={landmarks} demo={demo} setDemo={updateDemo} onRouteSetting={() => setSheet("route")} onStart={startRide} onBike={() => setSheet("connect")} onProfile={() => changeTab("profile")} />,
       journey: <Journey journey={journey} today={today} />,
       stats: <Stats journey={journey} today={today} onHistory={() => setView("history")} onOpen={(r) => { setDetail(r); setDetailFrom("tabs"); setView("detail"); }} />,
-      profile: <Profile journey={journey} bike={bike} settings={settings} setSetting={setSetting} onBike={() => setSheet("connect")}
+      profile: <Profile journey={journey} bike={realBike} settings={settings} setSetting={setSetting} onBike={() => setSheet("connect")}
         onCheckUpdates={manualUpdateCheck}
         sync={syncInfo} onSignIn={doSignIn} onSignOut={doSignOut} onSyncNow={runSync}
         onRestart={async () => {
@@ -278,10 +304,14 @@ export default function App() {
       {toast && <p className="toast" role="status">{toast}</p>}
       {intro !== "done" && <Intro onReveal={() => setIntro("revealing")} onDone={() => setIntro("done")} />}
       {update && view !== "ride" && !showWelcome && <UpdateSheet info={update} onClose={() => setUpdate(null)} />}
+      {sheet === "route" && (
+        <RandomRouteSheet stage={stageForDay(journey.day)} ridden={journey.ridden} onClose={() => setSheet(null)} />
+      )}
       {sheet === "connect" && (
-        <ConnectSheet bike={bike}
-          onClose={() => { setSheet(null); bike.stopScan(); }}
-          onConnected={() => { setSheet(null); }} />
+        <ConnectSheet bike={realBike}
+          onClose={() => { setSheet(null); realBike.stopScan(); }}
+          onDemo={view !== "ride" && !demo.on ? () => { setSheet(null); realBike.stopScan(); updateDemo({ on: true }); } : null}
+          onConnected={() => { setSheet(null); updateDemo({ on: false }); }} />
       )}
     </GlassProvider>
   );

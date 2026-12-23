@@ -24,7 +24,7 @@ export function newJourney(today = localDate()) {
     lastCompletedOn: null,
     ridden: [],
     rides: [],
-    settings: { units: "km", keepAwake: true, buildings: true, rideGlass: false, reminder: false },
+    settings: { units: "km", keepAwake: true, buildings: true, rideGlass: false, reminder: false, rideView: "map", sky: "live", sound: false },
     account: null, // { id, name, givenName, email, photo } from Google sign-in
   };
 }
@@ -44,20 +44,30 @@ export function todayStatus(j, today = localDate()) {
   return { kind: "ride", day: j.day, stage: stageForDay(j.day), assignment: j.assignment };
 }
 
+// The routes in the draw: the stage's pool without ridden ones, while there are others left.
+export function drawPool(pool, ridden = []) {
+  const fresh = pool.filter((r) => !ridden.includes(r.id));
+  return fresh.length ? fresh : pool;
+}
+// The only way a route is decided: at random. Riders can't pick one.
+export function drawRoute(pool, ridden = [], random = Math.random) {
+  if (!pool.length) throw new Error("No routes for this stage");
+  const choices = drawPool(pool, ridden);
+  return choices[Math.floor(random() * choices.length) % choices.length];
+}
+
 // Picks today's route if none is assigned. `pool` is the stage's routes; `random` returns [0,1).
 export function assign(j, pool, today = localDate(), random = Math.random) {
   const status = todayStatus(j, today);
   if (status.kind !== "ride") return j;
   if (j.assignment && j.assignment.day === j.day) return j;
-  if (!pool.length) throw new Error("No routes for this stage");
-  const fresh = pool.filter((r) => !j.ridden.includes(r.id));
-  const choices = fresh.length ? fresh : pool;
-  const route = choices[Math.floor(random() * choices.length) % choices.length];
+  const route = drawRoute(pool, j.ridden, random);
   return { ...j, assignment: { day: j.day, routeId: route.id, assignedOn: today } };
 }
 
 // Records a ride. Only a completed real ride advances the journey.
 export function recordRide(j, ride, today = localDate()) {
+  if (ride.demo) return j; // simulated rides never touch the journey, streak, totals or stamps
   const rides = [ride, ...j.rides];
   if (!ride.completed || !j.assignment || ride.routeId !== j.assignment.routeId)
     return { ...j, rides };

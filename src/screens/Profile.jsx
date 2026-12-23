@@ -7,6 +7,8 @@ import { APP_VERSION } from "../config.js";
 import { nativeMapAvailable } from "../map/nativeMap.js";
 import { Glass } from "../glass/Glass.jsx";
 import Sheet from "../ui/Sheet.jsx";
+import Segmented from "../ui/Segmented.jsx";
+import { SKIES } from "../journey/sky.js";
 import { DAYS } from "../journey/stages.js";
 import { reminderPermission } from "../lib/reminders.js";
 
@@ -132,6 +134,15 @@ export default function Profile({ journey, bike, settings, setSetting, onBike, o
         </label>
         <Toggle label="Keep screen on while riding" value={settings.keepAwake} onChange={(v) => setSetting("keepAwake", v)} />
         <Toggle label="3D buildings on map" value={settings.buildings} onChange={(v) => setSetting("buildings", v)} />
+        <div className="setting">
+          <span>Ride view</span>
+          <Segmented label="Ride view" value={settings.rideView} onChange={(v) => setSetting("rideView", v)} options={[["map", "Map"], ["street", "3D street"]]} />
+        </div>
+        <div className="setting">
+          <span>Weather</span>
+          <Segmented label="Ride weather" value={settings.sky} onChange={(v) => setSetting("sky", v)} options={SKIES} />
+        </div>
+        <Toggle label="Weather sound while riding" value={!!settings.sound} onChange={(v) => setSetting("sound", v)} />
         {!nativeMapAvailable() && <Toggle label="Glass effect on the ride map" value={!!settings.rideGlass} onChange={(v) => setSetting("rideGlass", v)} />}
       </Glass>
 

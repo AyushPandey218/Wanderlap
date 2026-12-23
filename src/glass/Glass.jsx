@@ -11,7 +11,7 @@ export function GlassProvider({ paused = false, children }) {
   const canvas = useRef(null);
   const registry = useRef(null);
   registry.current ||= new GlassRegistry();
-  const [failed, setFailed] = useState(!glassSupported());
+  const [failed, setFailed] = useState(() => !glassSupported()); // once: each check opens a WebGL context
   useEffect(() => {
     if (failed || paused) return;
     let r;
