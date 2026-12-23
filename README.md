@@ -103,7 +103,7 @@ No bike required on stage — show why Wanderlap turns boring indoor cardio into
 | Rule | How it works |
 |---|---|
 | **Your own Day 1** | Each rider's journey starts the day they begin and runs to Day 365. |
-| **One route a day** | Picked at random from the current stage's pool and kept, so reopening the app never changes it. Ridden routes aren't repeated. **Random** is the default; **Choose** on the route card swaps in another route from the pool for that day. |
+| **One route a day** | Picked at random from the current stage's pool and kept, so reopening the app never changes it. Ridden routes aren't repeated. Routes can't be picked: the **Random daily** setting on the route card shows the pool the draw comes from. |
 | **Unfinished days carry over** | A day only counts when its whole route is ridden. At most one new day unlocks per calendar day. |
 | **Getting harder** | 26 stages of two weeks. Difficulty is distance only — about **3 km** in Stage 1 up to about **30 km** in Stage 26. |
 | **Reminders** | A morning nudge with today's route, and an evening one when your streak is about to end. Skipped once you've ridden. |

@@ -8,7 +8,7 @@ Each version's section becomes the notes of its GitHub release and is shown in t
 - **3D street view.** See the ride from street level, with the route's real buildings, street lamps, rain, snow and storms. With a real bike the map stays the default; switch any time during a ride or under Profile → Riding.
 - **Cinema Story.** Tap the Film button to swap the panels for four chapters about the places you pass. Peek stats brings the numbers back for a moment.
 - **Weather sound.** Rain, wind, thunder and tyres on the road, made in the app. Off by default.
-- **Choose your route.** The day's route is still drawn at random. If you'd rather pick, tap Choose on the route card.
+- **Random daily.** A setting on the route card shows that each day's route is drawn at random from your current stage's pool, and how many routes are left in the draw.
 - **Sticker.** Share a see-through picture of your route and stats to lay over your own photo.
 - **Fixed:** in the browser, the ride map could go blank during a ride.
 
