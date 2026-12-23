@@ -59,3 +59,14 @@ To stay readable in Instagram Stories and other social feeds, V4 deliberately **
 - **No climb / grade data**: show only the route name and omit the `+m · MAX %` part.
 - **No split data**: derive three equal splits from `samples`; if there are no samples either, fall back to a single summary row without breaking the ticket layout.
 - **No weather data**: the top-right pill shows only the city (e.g. `TOKYO`) or hides the temperature.
+
+---
+
+## 5. Sticker
+
+`renderSticker` draws a second share format: a `1080 × 1920` PNG with a transparent background, to lay over a photo.
+
+- **Content**: route line, city and country, route name (up to two lines), `DISTANCE` / `TIME` / `AVG SPEED`, the wordmark, and `DAY n` or `DEMO RIDE`. No heart rate or power.
+- **Readability**: white text and the coral route carry a soft dark shadow, so they work on bright and dark photos. Nothing is painted behind them.
+- **Free areas**: the top and bottom 250 px stay empty, where story apps put their own controls.
+- **File name**: `wanderlap-day-n-sticker.png`, so it never overwrites the invoice.
