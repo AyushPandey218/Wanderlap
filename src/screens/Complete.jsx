@@ -1,8 +1,9 @@
 import { Bike, Check, Download, Flame, Lock, Share2, RotateCcw, Landmark, Trophy } from "lucide-react";
 import Sheet from "../ui/Sheet.jsx";
+import Segmented from "../ui/Segmented.jsx";
 import Stamp from "../ui/Stamp.jsx";
 import { stamps } from "../journey/passport.js";
-import { renderCard, shareCanvas } from "../share/card.js";
+import { renderCard, renderSticker, shareCanvas } from "../share/card.js";
 import { downloadGPX } from "../export/gpx.js";
 import { getSamples } from "../account/samples.js";
 import { unpackSamples } from "../account/records.js";
@@ -31,13 +32,15 @@ export default function Complete({ record, journey, today, onDone, onMessage }) 
   }
 
   // Share card: rendered on demand; offered automatically on checkpoint days and after a demo ride.
-  const [card, setCard] = useState(null); // { url, canvas } | "loading"
+  const [card, setCard] = useState(null); // { kind, url, canvas } | "loading"
+  const [kind, setKind] = useState("invoice"); // invoice | sticker
   const [sharing, setSharing] = useState(false);
-  async function openCard() {
+  async function openCard(wanted) {
     if (!points) return;
+    setKind(wanted);
     setCard("loading");
     try {
-      const canvas = await renderCard({
+      const canvas = wanted === "sticker" ? await renderSticker({ record, points, units }) : await renderCard({
         record,
         points,
         check: record.check,
@@ -49,18 +52,18 @@ export default function Complete({ record, journey, today, onDone, onMessage }) 
         elevation: record.elevation ?? null,
         maxGrade: record.maxGrade ?? null,
       });
-      setCard({ canvas, url: canvas.toDataURL("image/png") });
+      setCard({ kind: wanted, canvas, url: canvas.toDataURL("image/png") });
     } catch { setCard(null); onMessage("Could not create the card. Try again."); }
   }
   useEffect(() => {
     if (!(record.check || record.demo) || !points) return;
-    const id = setTimeout(openCard, 1400);
+    const id = setTimeout(() => openCard("invoice"), 1400);
     return () => clearTimeout(id);
   }, [points]);
   async function share() {
     if (!card?.canvas) return;
     setSharing(true);
-    try { await shareCanvas(card.canvas, record.day); } catch { onMessage("Sharing cancelled or unavailable."); }
+    try { await shareCanvas(card.canvas, record.day, card.kind); } catch { onMessage("Sharing cancelled or unavailable."); }
     setSharing(false);
   }
   const [saving, setSaving] = useState(false);
@@ -105,7 +108,7 @@ export default function Complete({ record, journey, today, onDone, onMessage }) 
         <Glass className="card row-card checkpoint-card" tint={0.3}>
           <Trophy size={22} className="warm" aria-hidden="true" />
           <div className="grow"><b>{record.check.title}</b><span className="muted small">{record.check.sub}</span></div>
-          <button className="pill-button" onClick={openCard} disabled={!points}>Share</button>
+          <button className="pill-button" onClick={() => openCard("invoice")} disabled={!points}>Share</button>
         </Glass>
       )}
 
@@ -146,12 +149,18 @@ export default function Complete({ record, journey, today, onDone, onMessage }) 
       <div className="complete-actions">
         <button className="primary big" onClick={onDone}>Done</button>
         <button className="square-button big" aria-label="Export GPX" title="Export GPX" onClick={exportGpx} disabled={!points || saving}><Download size={20} /></button>
-        {counted && <button className="square-button big" aria-label="Share ride" onClick={openCard} disabled={!points}><Share2 size={20} /></button>}
+        {counted && <button className="square-button big" aria-label="Share ride" onClick={() => openCard("invoice")} disabled={!points}><Share2 size={20} /></button>}
       </div>
 
       {card && (
-        <Sheet title={record.check ? record.check.title : record.demo ? "Your Ride Invoice" : `Share Day ${record.day}`} onClose={() => setCard(null)}>
-          <div className="card-preview">{card === "loading" ? <div className="card-img skeleton" /> : <img className="card-img" src={card.url} alt={record.demo ? "Share card for this demo ride" : `Share card for Day ${record.day}`} />}</div>
+        <Sheet title={record.check ? record.check.title : record.demo ? "Share this demo ride" : `Share Day ${record.day}`} onClose={() => setCard(null)}>
+          <Segmented className="card-kind" label="Share as" options={[["invoice", "Ride Invoice"], ["sticker", "Sticker"]]} value={kind} onChange={openCard} />
+          <div className="card-preview">
+            {card === "loading" ? <div className="card-img skeleton" /> : (
+              <img className={`card-img ${card.kind}`} src={card.url} alt={`${card.kind === "sticker" ? "Transparent sticker" : "Ride Invoice"} for ${record.demo ? "this demo ride" : `Day ${record.day}`}`} />
+            )}
+          </div>
+          {kind === "sticker" && <p className="muted small card-hint">See-through PNG. Lay it over your own photo.</p>}
           <div className="sheet-actions">
             <button className="primary" onClick={share} disabled={card === "loading" || sharing}><Share2 size={17} aria-hidden="true" /> {sharing ? "Opening…" : "Share"}</button>
             <button className="secondary" onClick={exportGpx} disabled={!points || saving}><Download size={16} aria-hidden="true" /> Export GPX</button>
