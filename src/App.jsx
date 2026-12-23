@@ -6,7 +6,7 @@ import { useBike } from "./bike/useBike.js";
 import { useDemoBike, demoTimeScale } from "./bike/demoBike.js";
 import { useRide } from "./ride/useRide.js";
 import { loadJourney, saveJourney } from "./journey/storage.js";
-import { assign, drawRoute, pickRoute, pickedRoute, recordRide, todayStatus, localDate, newJourney, streak } from "./journey/journey.js";
+import { assign, drawRoute, recordRide, todayStatus, localDate, newJourney, streak } from "./journey/journey.js";
 import { loadStage, getRoute } from "./journey/routes.js";
 import { stageForDay } from "./journey/stages.js";
 import { cachedLandmarks, fetchLandmarks } from "./journey/landmarks.js";
@@ -22,7 +22,7 @@ import Journey from "./screens/Journey.jsx";
 import Stats from "./screens/Stats.jsx";
 import Profile from "./screens/Profile.jsx";
 import ConnectSheet from "./ui/ConnectSheet.jsx";
-import RouteSheet from "./ui/RouteSheet.jsx";
+import RandomRouteSheet from "./ui/RandomRouteSheet.jsx";
 import Intro from "./ui/Intro.jsx";
 import Welcome from "./screens/Welcome.jsx";
 import History from "./screens/History.jsx";
@@ -163,7 +163,6 @@ export default function App() {
   // Make sure today's journey day has a route, then load it. When today is already ridden there
   // is no day to ride, so Demo Mode draws a route of its own (kept only while the app is open).
   const demoDraw = useRef(null);
-  const picked = pickedRoute(journey, today);
   useEffect(() => {
     if (view === "ride" || (status.kind !== "ride" && !demo.on)) return;
     let cancelled = false;
@@ -174,7 +173,7 @@ export default function App() {
           const pool = await loadStage(stageForDay(j.day));
           if (cancelled) return;
           demoDraw.current ||= drawRoute(pool, j.ridden).id;
-          const r = await getRoute(picked || demoDraw.current);
+          const r = await getRoute(demoDraw.current);
           if (!cancelled) { setRoute(r); setRouteError(""); }
           return;
         }
@@ -184,14 +183,14 @@ export default function App() {
           if (cancelled) return;
           setJourney(j);
         }
-        const r = await getRoute(picked || j.assignment.routeId);
+        const r = await getRoute(j.assignment.routeId);
         if (!cancelled) { setRoute(r); setRouteError(""); }
       } catch (e) {
         if (!cancelled) setRouteError(e.message);
       }
     })();
     return () => { cancelled = true; };
-  }, [journey.day, journey.assignment?.routeId, picked, status.kind, today, demo.on, view === "ride"]);
+  }, [journey.day, journey.assignment?.routeId, status.kind, today, demo.on, view === "ride"]);
 
   // Landmarks for today's route: cached instantly when known, otherwise fetched in the background.
   const [landmarks, setLandmarks] = useState([]);
@@ -276,7 +275,7 @@ export default function App() {
   else if (view === "complete" && last) screen = <Complete onMessage={setToast} record={last} journey={journey} today={today} onDone={() => { setLeaving(null); setEnterDir("up"); setView("tabs"); setTab("today"); }} />;
   else {
     const tabs = {
-      today: <Today journey={journey} status={status} route={route} routeError={routeError} bike={bike} today={today} landmarks={landmarks} demo={demo} setDemo={updateDemo} picked={picked} onRoute={() => setSheet("route")} onRandomRoute={() => setJourney((j) => pickRoute(j, null, today))} onStart={startRide} onBike={() => setSheet("connect")} onProfile={() => changeTab("profile")} />,
+      today: <Today journey={journey} status={status} route={route} routeError={routeError} bike={bike} today={today} landmarks={landmarks} demo={demo} setDemo={updateDemo} onRouteSetting={() => setSheet("route")} onStart={startRide} onBike={() => setSheet("connect")} onProfile={() => changeTab("profile")} />,
       journey: <Journey journey={journey} today={today} />,
       stats: <Stats journey={journey} today={today} onHistory={() => setView("history")} onOpen={(r) => { setDetail(r); setDetailFrom("tabs"); setView("detail"); }} />,
       profile: <Profile journey={journey} bike={realBike} settings={settings} setSetting={setSetting} onBike={() => setSheet("connect")}
@@ -306,9 +305,7 @@ export default function App() {
       {intro !== "done" && <Intro onReveal={() => setIntro("revealing")} onDone={() => setIntro("done")} />}
       {update && view !== "ride" && !showWelcome && <UpdateSheet info={update} onClose={() => setUpdate(null)} />}
       {sheet === "route" && (
-        <RouteSheet stage={stageForDay(journey.day)} ridden={journey.ridden} current={route?.id} units={settings.units}
-          onClose={() => setSheet(null)}
-          onPick={(id) => { setSheet(null); setJourney((j) => pickRoute(j, id, today)); }} />
+        <RandomRouteSheet stage={stageForDay(journey.day)} ridden={journey.ridden} onClose={() => setSheet(null)} />
       )}
       {sheet === "connect" && (
         <ConnectSheet bike={realBike}

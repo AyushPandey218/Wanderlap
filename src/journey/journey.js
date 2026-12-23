@@ -21,7 +21,6 @@ export function newJourney(today = localDate()) {
     startedOn: today,
     day: 1,
     assignment: null,
-    routePick: null, // { day, kind, routeId } when the rider chose a route instead of the random one
     lastCompletedOn: null,
     ridden: [],
     rides: [],
@@ -45,10 +44,15 @@ export function todayStatus(j, today = localDate()) {
   return { kind: "ride", day: j.day, stage: stageForDay(j.day), assignment: j.assignment };
 }
 
-// A random route from the pool, avoiding ones already ridden while there are others left.
+// The routes in the draw: the stage's pool without ridden ones, while there are others left.
+export function drawPool(pool, ridden = []) {
+  const fresh = pool.filter((r) => !ridden.includes(r.id));
+  return fresh.length ? fresh : pool;
+}
+// The only way a route is decided: at random. Riders can't pick one.
 export function drawRoute(pool, ridden = [], random = Math.random) {
   if (!pool.length) throw new Error("No routes for this stage");
-  const choices = routeChoices(pool, ridden);
+  const choices = drawPool(pool, ridden);
   return choices[Math.floor(random() * choices.length) % choices.length];
 }
 
@@ -61,40 +65,17 @@ export function assign(j, pool, today = localDate(), random = Math.random) {
   return { ...j, assignment: { day: j.day, routeId: route.id, assignedOn: today } };
 }
 
-// Routes the rider may choose from instead of the random one: the same pool, minus ridden ones.
-export function routeChoices(pool, ridden = []) {
-  const fresh = pool.filter((r) => !ridden.includes(r.id));
-  return fresh.length ? fresh : pool;
-}
-
-// An optional choice for the current day. The random draw stays in `assignment`, so clearing the
-// choice (routeId = null) brings back the same route rather than drawing a new one, and the next
-// day is random again without the rider doing anything.
-export function pickRoute(j, routeId, today = localDate()) {
-  const { kind } = todayStatus(j, today);
-  return { ...j, routePick: routeId ? { day: j.day, kind, routeId } : null };
-}
-export function pickedRoute(j, today = localDate()) {
-  const p = j.routePick;
-  return p && p.day === j.day && p.kind === todayStatus(j, today).kind ? p.routeId : null;
-}
-// The route to ride today: the rider's choice if there is one, otherwise the random draw.
-export function todaysRoute(j, today = localDate()) {
-  return pickedRoute(j, today) || (j.assignment?.day === j.day ? j.assignment.routeId : null);
-}
-
 // Records a ride. Only a completed real ride advances the journey.
 export function recordRide(j, ride, today = localDate()) {
   if (ride.demo) return j; // simulated rides never touch the journey, streak, totals or stamps
   const rides = [ride, ...j.rides];
-  if (!ride.completed || !j.assignment || ride.routeId !== todaysRoute(j, today))
+  if (!ride.completed || !j.assignment || ride.routeId !== j.assignment.routeId)
     return { ...j, rides };
   return {
     ...j,
     rides,
     day: j.day + 1,
     assignment: null,
-    routePick: null,
     lastCompletedOn: today,
     ridden: j.ridden.includes(ride.routeId) ? j.ridden : [...j.ridden, ride.routeId],
   };

@@ -561,12 +561,16 @@ html.native-map, html.native-map body, html.native-map #root, html.native-map .a
 .setting-copy small { font-size: 12px; line-height: 1.35; font-weight: 400; }
 .segmented button { padding: 0 11px; white-space: nowrap; }
 
-/* ---------- Route choice ---------- */
-.route-mode { position: absolute; z-index: 3; top: 12px; right: 12px; background: rgba(12, 18, 30, 0.72); border: 1px solid var(--line); }
-.route-mode button { min-width: 0; height: 28px; font-size: 12px; }
-.route-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; max-height: 50vh; overflow-y: auto; }
-.route-list .row-button { padding: 10px 16px; text-align: left; }
-.route-list .row-button.on { border-color: rgba(159, 211, 255, 0.55); background: rgba(159, 211, 255, 0.12); }
+/* ---------- Daily route setting ---------- */
+.route-mode { position: absolute; z-index: 3; top: 12px; right: 12px; min-height: 34px; padding: 0 12px; border-radius: 12px; display: inline-flex; align-items: center; gap: 6px; background: rgba(12, 18, 30, 0.72); border: 1px solid var(--line); color: var(--text); font-size: 12px; font-weight: 600; }
+.route-mode svg { color: var(--accent); }
+.route-mode::after { content: ""; position: absolute; inset: -6px; }
+.random-setting { display: flex; align-items: center; gap: 12px; margin: 4px 0 14px; padding: 14px 16px; border-radius: 18px; background: rgba(255, 255, 255, 0.06); border: 1px solid var(--line); }
+.random-setting svg { flex-shrink: 0; color: var(--accent); }
+.random-setting .grow { display: flex; flex-direction: column; gap: 2px; }
+.random-on { flex-shrink: 0; font-size: 13px; font-weight: 600; color: var(--accent); }
+
+/* ---------- Setting rows ---------- */
 .ride-setup .segmented button, .profile .segmented button { min-width: 0; }
 .profile .segmented[aria-labelledby] button { min-width: 48px; }
 .round-glass[aria-pressed="true"] { color: #06101e; background: linear-gradient(180deg, var(--cta-top), var(--cta-bottom)); }

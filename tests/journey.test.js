@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { newJourney, assign, recordRide, pickRoute, pickedRoute, routeChoices, todaysRoute, todayStatus, streak, longestStreak, totals, week } from "../src/journey/journey.js";
+import { newJourney, assign, recordRide, drawPool, todayStatus, streak, longestStreak, totals, week } from "../src/journey/journey.js";
+import * as journeyRules from "../src/journey/journey.js";
 import { stageForDay, stageTarget, stageDays, STAGES } from "../src/journey/stages.js";
 import { encode, decode } from "../src/lib/polyline.js";
 
@@ -81,33 +82,28 @@ test("polyline round-trips", () => {
   assert.deepEqual(decode(encode(pts)), pts);
 });
 
-test("route selection is random by default; choosing one is optional and lasts one day", () => {
+test("the daily route is only ever the random draw from the stage's pool", () => {
   const on = "2026-12-03";
-  let j = assign(newJourney(on), pool, on, () => 0.5);
-  assert.equal(pickedRoute(j, on), null, "nothing is chosen unless the rider asks");
-  assert.equal(todaysRoute(j, on), "b");
-
-  const chosen = pickRoute(j, "c", on);
-  assert.equal(todaysRoute(chosen, on), "c");
-  assert.equal(chosen.assignment.routeId, "b", "the random draw is kept");
-  assert.equal(todaysRoute(pickRoute(chosen, null, on), on), "b", "back to random gives the same route, not a re-roll");
-
-  // The chosen route counts for the day; the undrawn one no longer does.
-  assert.equal(recordRide(chosen, ride({ routeId: "b" }), on).day, 1);
-  const next = recordRide(chosen, ride({ routeId: "c" }), on);
+  assert.deepEqual([0, 0.5, 0.99].map((r) => assign(newJourney(on), pool, on, () => r).assignment.routeId), ["a", "b", "c"]);
+  const j = assign(newJourney(on), pool, on, () => 0.5);
+  assert.equal(assign(j, pool, on, () => 0).assignment.routeId, "b", "reopening the app never draws again");
+  assert.equal(recordRide(j, ride({ routeId: "c" }), on).day, 1, "riding another route doesn't count for the day");
+  const next = recordRide(j, ride({ routeId: "b" }), on);
   assert.equal(next.day, 2);
-  assert.deepEqual(next.ridden, ["c"]);
-  assert.equal(pickedRoute(next, "2026-12-04"), null, "the next day is random again");
+  assert.notEqual(assign(next, pool, "2026-12-04", () => 0.5).assignment.routeId, "b", "a ridden route isn't drawn again");
 });
 
-test("a route chosen for a demo after today's ride doesn't carry into tomorrow", () => {
-  const done = recordRide(assign(newJourney("2026-12-03"), pool, "2026-12-03", () => 0), ride(), "2026-12-03");
-  const demoPick = pickRoute(done, "c", "2026-12-03");
-  assert.equal(pickedRoute(demoPick, "2026-12-03"), "c");
-  assert.equal(pickedRoute(demoPick, "2026-12-04"), null);
+test("nothing in the journey lets a rider pick a route", () => {
+  const on = "2026-12-03";
+  assert.ok(!Object.keys(journeyRules).some((name) => /pick|choice|choose/i.test(name)));
+  assert.ok(!("routePick" in newJourney(on)));
+  // A choice saved by an earlier build of this branch is ignored.
+  const saved = { ...assign(newJourney(on), pool, on, () => 0.5), routePick: { day: 1, kind: "ride", routeId: "c" } };
+  assert.equal(recordRide(saved, ride({ routeId: "c" }), on).day, 1);
+  assert.equal(recordRide(saved, ride({ routeId: "b" }), on).day, 2);
 });
 
-test("route choices come from the pool and leave out ridden routes", () => {
-  assert.deepEqual(routeChoices(pool, ["a"]).map((r) => r.id), ["b", "c"]);
-  assert.equal(routeChoices(pool, ["a", "b", "c"]).length, 3);
+test("the draw leaves out ridden routes until every route has been ridden", () => {
+  assert.deepEqual(drawPool(pool, ["a"]).map((r) => r.id), ["b", "c"]);
+  assert.equal(drawPool(pool, ["a", "b", "c"]).length, 3);
 });
