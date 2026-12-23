@@ -49,11 +49,12 @@ export default function Ride({ route, landmarks = [], ride, bike, settings, look
   const padding = film ? FILM_PADDING : PADDING;
   const beats = useMemo(() => storyBeats(route, landmarks, units), [route, landmarks, units]);
   useEffect(() => {
-    if (!film || confirm) return;
-    const key = (e) => e.key === "Escape" && setCinema(false);
+    if (!film) return;
+    // An open sheet takes Escape for itself.
+    const key = (e) => { if (e.key === "Escape" && !document.querySelector('[role="dialog"]')) setCinema(false); };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [film, confirm]);
+  }, [film]);
   const strikes = useLightning(sky === "storm");
   useAmbience({ on: look.sound, sky, speed: riding ? live : 0, strikes });
   // Show "GO" briefly when the countdown hands over to the ride.
