@@ -79,6 +79,15 @@ export function advanceRide(ride, data, dt, now) {
   };
 }
 
+// Same as advanceRide, with ride time running `scale` times faster than the clock (demo rides).
+// Works in steps of at most a second, because advanceRide treats longer gaps as a lost connection.
+export function advanceScaled(ride, data, dt, now, scale = 1) {
+  if (scale === 1 || dt <= 0 || dt > 5) return advanceRide(ride, data, dt, now);
+  const total = dt * scale, steps = Math.ceil(total);
+  for (let i = 0; i < steps; i++) ride = advanceRide(ride, data, total / steps, now);
+  return ride;
+}
+
 export function haversine(a, b) {
   const r = Math.PI / 180;
   const dlat = (b[0] - a[0]) * r,
